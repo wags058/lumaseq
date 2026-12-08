@@ -7,6 +7,7 @@ project(lumaseq)
 target_sources(app PRIVATE
     src/main.c
     src/leds.c
+    src/sequencer.c
     )
 
 target_include_directories(app PRIVATE include)
