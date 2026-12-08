@@ -1,0 +1,7 @@
+tests:
+  lumaseq.sequencer:
+    harness: ztest
+    tags:
+      - sequencer
+    platform_allow:
+      - nrf54lm20dk/nrf54lm20b/cpuapp
