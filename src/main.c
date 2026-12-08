@@ -9,7 +9,6 @@ int main(void) {
         return ret;
     }
 
-    /* turn on all LEDs */
     ret = leds_set_mask(0x0F);
 
     if (ret < 0) {
