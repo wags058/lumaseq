@@ -13,6 +13,12 @@ void pattern_speed_reset(void);
 
 uint32_t pattern_speed_get_ms(void);
 
+/* Check whether an interval is one of the supported settings. */
+bool pattern_speed_is_valid(uint32_t interval_ms);
+
+/* Reject invalid intervals without changing the current setting. */
+int pattern_speed_set_ms(uint32_t interval_ms);
+
 /* Return true if the interval changed; false at the limit. */
 bool pattern_speed_faster(void);
 bool pattern_speed_slower(void);

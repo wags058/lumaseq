@@ -4,6 +4,8 @@
 #include "buttons.h"
 #include "pattern_speed.h"
 #include "ble.h"
+#include "ble_control.h"
+#include <errno.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 #include <stdbool.h>
@@ -107,6 +109,76 @@ static int adjust_pattern_speed(bool faster, bool running)
     return 0;
 }
 
+static int apply_control_command(
+    const struct control_command *command,
+    bool *running)
+{
+    int ret = 0;
+
+    switch (command->type) {
+    case CONTROL_SET_MODE:
+        if (sequencer_get_mode() ==
+            (enum sequencer_mode)command->value) {
+            return 0;
+        }
+
+        ret = sequencer_set_mode(
+            (enum sequencer_mode)command->value);
+
+        if (ret == 0) {
+            ret = set_sequence_running(*running);
+        }
+        break;
+
+    case CONTROL_SET_RUNNING: {
+        bool next_running = command->value != 0U;
+
+        if (next_running == *running) {
+            return 0;
+        }
+
+        ret = set_sequence_running(next_running);
+
+        if (ret == 0) {
+            *running = next_running;
+        }
+        break;
+    }
+
+    case CONTROL_SET_INTERVAL: {
+        uint32_t previous_interval = pattern_speed_get_ms();
+
+        ret = pattern_speed_set_ms(command->value);
+
+        if (ret < 0) {
+            return ret;
+        }
+
+        if (*running &&
+            previous_interval != pattern_speed_get_ms()) {
+            pattern_timer_stop();
+            k_sem_reset(&pattern_tick);
+
+            ret = pattern_timer_start(
+                pattern_speed_get_ms(),
+                on_pattern_tick);
+        }
+        break;
+    }
+
+    default:
+        return -EINVAL;
+    }
+
+    if (ret == 0) {
+        printk("BLE command applied: %u, value %u\n",
+               (unsigned int)command->type,
+               (unsigned int)command->value);
+    }
+
+    return ret;
+}
+
 int main(void) {
     bool running = false;
 
@@ -132,7 +204,11 @@ int main(void) {
         K_POLL_EVENT_INITIALIZER(
             K_POLL_TYPE_SEM_AVAILABLE,
             K_POLL_MODE_NOTIFY_ONLY,
-            &slower_press)
+            &slower_press),
+        K_POLL_EVENT_INITIALIZER(
+            K_POLL_TYPE_MSGQ_DATA_AVAILABLE,
+            K_POLL_MODE_NOTIFY_ONLY,
+            &ble_command_queue)
     };
 
     int ret = leds_init();
@@ -164,6 +240,8 @@ int main(void) {
     printk("LumaSeq: ready; press a pattern button to start\n");
 
     while (1) {
+        struct control_command command;
+
         for (size_t i = 0; i < ARRAY_SIZE(events); i++) {
             events[i].state = K_POLL_STATE_NOT_READY;
         }
@@ -187,6 +265,11 @@ int main(void) {
             ret = adjust_pattern_speed(true, running);
         } else if (k_sem_take(&slower_press, K_NO_WAIT) == 0) {
             ret = adjust_pattern_speed(false, running);
+        } else if (k_msgq_get(
+                       &ble_command_queue,
+                       &command,
+                       K_NO_WAIT) == 0) {
+            ret = apply_control_command(&command, &running);
         } else {
             if (k_sem_take(&pattern_tick, K_NO_WAIT) != 0 ||
                 !running) {
