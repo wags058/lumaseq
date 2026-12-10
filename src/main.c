@@ -179,6 +179,21 @@ static int apply_control_command(
     return ret;
 }
 
+static void publish_state(bool running)
+{
+    const struct sequencer_state state = {
+        .mode = sequencer_get_mode(),
+        .running = running,
+        .interval_ms = (uint16_t)pattern_speed_get_ms()
+    };
+
+    int ret = ble_control_publish_state(&state);
+
+    if (ret < 0) {
+        printk("State publication failed: %d\n", ret);
+    }
+}
+
 int main(void) {
     bool running = false;
 
@@ -230,6 +245,8 @@ int main(void) {
         return ret;
     }
 
+    publish_state(running);
+
     ret = ble_init();
 
     if (ret < 0) {
@@ -241,6 +258,7 @@ int main(void) {
 
     while (1) {
         struct control_command command;
+        bool control_event = true;
 
         for (size_t i = 0; i < ARRAY_SIZE(events); i++) {
             events[i].state = K_POLL_STATE_NOT_READY;
@@ -271,6 +289,8 @@ int main(void) {
                        K_NO_WAIT) == 0) {
             ret = apply_control_command(&command, &running);
         } else {
+            control_event = false;
+
             if (k_sem_take(&pattern_tick, K_NO_WAIT) != 0 ||
                 !running) {
                 continue;
@@ -284,6 +304,10 @@ int main(void) {
             pattern_timer_stop();
             printk("Sequencer action failed: %d\n", ret);
             return ret;
+        }
+
+        if (control_event) {
+            publish_state(running);
         }
     }
 }

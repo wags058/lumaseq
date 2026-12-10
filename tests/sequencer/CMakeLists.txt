@@ -11,6 +11,8 @@ target_sources(app PRIVATE
     ../../src/pattern_speed.c
     src/test_control_command.c
     ../../src/control_command.c
+    src/test_sequencer_state.c
+    ../../src/sequencer_state.c
 )
 
 target_include_directories(app PRIVATE
