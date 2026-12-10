@@ -9,6 +9,7 @@ target_sources(app PRIVATE
     src/leds.c
     src/sequencer.c
     src/pattern_timer.c
+    src/buttons.c
     )
 
 target_include_directories(app PRIVATE include)
