@@ -3,6 +3,7 @@
 #include "pattern_timer.h"
 #include "buttons.h"
 #include "pattern_speed.h"
+#include "ble.h"
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 #include <stdbool.h>
@@ -150,6 +151,13 @@ int main(void) {
     ret = set_sequence_running(running);
     if (ret < 0) {
         printk("Sequence startup failed: %d\n", ret);
+        return ret;
+    }
+
+    ret = ble_init();
+
+    if (ret < 0) {
+        printk("BLE startup failed: %d\n", ret);
         return ret;
     }
 
