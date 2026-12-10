@@ -24,6 +24,14 @@ static struct button_context buttons[] = {
     {
         .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw1), gpios),
         .id = BUTTON_PAIRS
+    },
+    {
+        .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw2), gpios),
+        .id = BUTTON_FASTER
+    },
+    {
+        .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw3), gpios),
+        .id = BUTTON_SLOWER
     }
 };
 
@@ -108,7 +116,7 @@ int buttons_init(button_handler_t handler)
     int ret = 0;
     size_t registered = 0;
 
-    /* Prepare both buttons before enabling their interrupts. */
+    /* Prepare all buttons before enabling their interrupts. */
     for (; registered < ARRAY_SIZE(buttons); registered++) {
         ret = initialize_button(&buttons[registered]);
 

@@ -7,6 +7,8 @@ project(lumaseq_sequencer_tests)
 target_sources(app PRIVATE
     src/main.c
     ../../src/sequencer.c
+    src/test_pattern_speed.c
+    ../../src/pattern_speed.c
 )
 
 target_include_directories(app PRIVATE

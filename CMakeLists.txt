@@ -9,6 +9,7 @@ target_sources(app PRIVATE
     src/leds.c
     src/sequencer.c
     src/pattern_timer.c
+    src/pattern_speed.c
     src/buttons.c
     )
 

@@ -2,25 +2,32 @@
 #include "sequencer.h"
 #include "pattern_timer.h"
 #include "buttons.h"
+#include "pattern_speed.h"
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 #include <stdbool.h>
 #include <zephyr/sys/util.h>
 
-#define PATTERN_INTERVAL_MS 500
 K_SEM_DEFINE(pattern_tick, 0, 1);
 K_SEM_DEFINE(chase_press, 0, K_SEM_MAX_LIMIT);
 K_SEM_DEFINE(pairs_press, 0, K_SEM_MAX_LIMIT);
+K_SEM_DEFINE(faster_press, 0, K_SEM_MAX_LIMIT);
+K_SEM_DEFINE(slower_press, 0, K_SEM_MAX_LIMIT);
 
 static void on_pattern_tick(void) {
     k_sem_give(&pattern_tick);
 }
 
-static void on_button_press(enum button_id button) {
+static void on_button_press(enum button_id button)
+{
     if (button == BUTTON_CHASE) {
         k_sem_give(&chase_press);
     } else if (button == BUTTON_PAIRS) {
         k_sem_give(&pairs_press);
+    } else if (button == BUTTON_FASTER) {
+        k_sem_give(&faster_press);
+    } else if (button == BUTTON_SLOWER) {
+        k_sem_give(&slower_press);
     }
 }
 
@@ -42,7 +49,7 @@ static int set_sequence_running(bool run) {
         return ret;
     }
 
-    return pattern_timer_start(PATTERN_INTERVAL_MS, on_pattern_tick);
+    return pattern_timer_start(pattern_speed_get_ms(), on_pattern_tick);
 }
 
 static int select_or_toggle_pattern(enum sequencer_mode mode,
@@ -74,13 +81,57 @@ static int select_or_toggle_pattern(enum sequencer_mode mode,
     return 0;
 }
 
+static int adjust_pattern_speed(bool faster, bool running)
+{
+    bool changed = faster
+        ? pattern_speed_faster()
+        : pattern_speed_slower();
+
+    if (changed && running) {
+        pattern_timer_stop();
+        k_sem_reset(&pattern_tick);
+
+        int ret = pattern_timer_start(
+            pattern_speed_get_ms(), on_pattern_tick);
+
+        if (ret < 0) {
+            return ret;
+        }
+    }
+
+    printk("Step interval: %u ms%s\n",
+           (unsigned int)pattern_speed_get_ms(),
+           changed ? "" : " (limit)");
+
+    return 0;
+}
+
 int main(void) {
     bool running = false;
 
+    pattern_speed_reset();
+
     struct k_poll_event events[] = {
-        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_SEM_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY, &pattern_tick),
-        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_SEM_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY, &chase_press),
-        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_SEM_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY, &pairs_press)
+        K_POLL_EVENT_INITIALIZER(
+            K_POLL_TYPE_SEM_AVAILABLE,
+            K_POLL_MODE_NOTIFY_ONLY,
+            &pattern_tick),
+        K_POLL_EVENT_INITIALIZER(
+            K_POLL_TYPE_SEM_AVAILABLE,
+            K_POLL_MODE_NOTIFY_ONLY,
+            &chase_press),
+        K_POLL_EVENT_INITIALIZER(
+            K_POLL_TYPE_SEM_AVAILABLE,
+            K_POLL_MODE_NOTIFY_ONLY,
+            &pairs_press),
+        K_POLL_EVENT_INITIALIZER(
+            K_POLL_TYPE_SEM_AVAILABLE,
+            K_POLL_MODE_NOTIFY_ONLY,
+            &faster_press),
+        K_POLL_EVENT_INITIALIZER(
+            K_POLL_TYPE_SEM_AVAILABLE,
+            K_POLL_MODE_NOTIFY_ONLY,
+            &slower_press)
     };
 
     int ret = leds_init();
@@ -117,46 +168,30 @@ int main(void) {
             return ret;
         }
 
-        /* Dedicated pattern buttons take priority over timer ticks. */
+        /* Handle one control event before processing timer ticks. */
         if (k_sem_take(&chase_press, K_NO_WAIT) == 0) {
-            ret = select_or_toggle_pattern(SEQUENCER_MODE_CHASE,
-                                           &running);
-
-            if (ret < 0) {
-                pattern_timer_stop();
-                printk("Chase selection failed: %d\n", ret);
-                return ret;
+            ret = select_or_toggle_pattern(
+                SEQUENCER_MODE_CHASE, &running);
+        } else if (k_sem_take(&pairs_press, K_NO_WAIT) == 0) {
+            ret = select_or_toggle_pattern(
+                SEQUENCER_MODE_PAIRS, &running);
+        } else if (k_sem_take(&faster_press, K_NO_WAIT) == 0) {
+            ret = adjust_pattern_speed(true, running);
+        } else if (k_sem_take(&slower_press, K_NO_WAIT) == 0) {
+            ret = adjust_pattern_speed(false, running);
+        } else {
+            if (k_sem_take(&pattern_tick, K_NO_WAIT) != 0 ||
+                !running) {
+                continue;
             }
 
-            continue;
+            sequencer_advance();
+            ret = leds_set_mask(sequencer_get_mask());
         }
-
-        if (k_sem_take(&pairs_press, K_NO_WAIT) == 0) {
-            ret = select_or_toggle_pattern(SEQUENCER_MODE_PAIRS,
-                                           &running);
-
-            if (ret < 0) {
-                pattern_timer_stop();
-                printk("Pairs selection failed: %d\n", ret);
-                return ret;
-            }
-
-            continue;
-        }
-
-        /* Advance only when a tick is pending and output is running. */
-        if (k_sem_take(&pattern_tick, K_NO_WAIT) != 0 ||
-            !running) {
-            continue;
-        }
-
-        sequencer_advance();
-
-        ret = leds_set_mask(sequencer_get_mask());
 
         if (ret < 0) {
             pattern_timer_stop();
-            printk("LED output failed: %d\n", ret);
+            printk("Sequencer action failed: %d\n", ret);
             return ret;
         }
     }

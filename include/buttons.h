@@ -3,7 +3,9 @@
 
 enum button_id {
     BUTTON_CHASE,
-    BUTTON_PAIRS
+    BUTTON_PAIRS,
+    BUTTON_FASTER,
+    BUTTON_SLOWER
 };
 
 /* called from the system workqueue. Must not block.*/
