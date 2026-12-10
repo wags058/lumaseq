@@ -2,7 +2,8 @@
 #define LUMASEQ_BUTTONS_H
 
 enum button_id {
-    BUTTON_START_STOP
+    BUTTON_CHASE,
+    BUTTON_PAIRS
 };
 
 /* called from the system workqueue. Must not block.*/

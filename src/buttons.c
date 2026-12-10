@@ -8,73 +8,135 @@
 
 #define DEBOUNCE_MS 30
 
-static const struct gpio_dt_spec button0 = GPIO_DT_SPEC_GET(DT_ALIAS(sw0), gpios);
-static struct gpio_callback button_callback;
+struct button_context {
+    struct gpio_dt_spec gpio;
+    enum button_id id;
+    struct gpio_callback callback;
+    struct k_work_delayable debounce;
+    int stable_state;
+};
+
+static struct button_context buttons[] = {
+    {
+        .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw0), gpios),
+        .id = BUTTON_CHASE
+    },
+    {
+        .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw1), gpios),
+        .id = BUTTON_PAIRS
+    }
+};
+
 static button_handler_t press_handler;
-static int stable_state;
-static void debounce_handler(struct k_work *work) {
-    (void)work;
-    int state = gpio_pin_get_dt(&button0);
+
+static void debounce_handler(struct k_work *work)
+{
+    struct k_work_delayable *delayed =
+        k_work_delayable_from_work(work);
+
+    struct button_context *button =
+        CONTAINER_OF(delayed, struct button_context, debounce);
+
+    int state = gpio_pin_get_dt(&button->gpio);
+
     if (state < 0) {
         printk("Button read failed: %d\n", state);
         return;
     }
 
-    if (state == stable_state) {
+    if (state == button->stable_state) {
         return;
     }
-    stable_state = state;
+
+    button->stable_state = state;
 
     if (state == 1) {
-        press_handler(BUTTON_START_STOP);
+        press_handler(button->id);
     }
 }
 
-K_WORK_DELAYABLE_DEFINE(debounce_work, debounce_handler);
-
-static void button_pressed(const struct device *port, struct gpio_callback *callback, uint32_t pins) {
+static void button_pressed(const struct device *port,
+                           struct gpio_callback *callback,
+                           uint32_t pins)
+{
     (void)port;
-    (void)callback;
     (void)pins;
-    (void)k_work_reschedule(&debounce_work, K_MSEC(DEBOUNCE_MS));
+
+    struct button_context *button =
+        CONTAINER_OF(callback, struct button_context, callback);
+
+    (void)k_work_reschedule(&button->debounce,
+                           K_MSEC(DEBOUNCE_MS));
 }
 
-int buttons_init(button_handler_t handler) {
-    if (handler == NULL) {
-        return -EINVAL;
-    }
-    
-    if (!gpio_is_ready_dt(&button0)) {
+static int initialize_button(struct button_context *button)
+{
+    if (!gpio_is_ready_dt(&button->gpio)) {
         return -ENODEV;
     }
 
-    int ret = gpio_pin_configure_dt(&button0, GPIO_INPUT);
+    int ret = gpio_pin_configure_dt(&button->gpio, GPIO_INPUT);
 
     if (ret < 0) {
         return ret;
     }
 
-    stable_state = gpio_pin_get_dt(&button0);
+    button->stable_state = gpio_pin_get_dt(&button->gpio);
 
-    if (stable_state < 0) {
-        return stable_state;
+    if (button->stable_state < 0) {
+        return button->stable_state;
+    }
+
+    k_work_init_delayable(&button->debounce, debounce_handler);
+
+    gpio_init_callback(&button->callback,
+                       button_pressed,
+                       BIT(button->gpio.pin));
+
+    return gpio_add_callback(button->gpio.port,
+                             &button->callback);
+}
+
+int buttons_init(button_handler_t handler)
+{
+    if (handler == NULL) {
+        return -EINVAL;
     }
 
     press_handler = handler;
 
-    gpio_init_callback(&button_callback, button_pressed, BIT(button0.pin));
+    int ret = 0;
+    size_t registered = 0;
 
-    ret = gpio_add_callback(button0.port, &button_callback);
+    /* Prepare both buttons before enabling their interrupts. */
+    for (; registered < ARRAY_SIZE(buttons); registered++) {
+        ret = initialize_button(&buttons[registered]);
 
-    if (ret < 0) {
-        return ret;
+        if (ret < 0) {
+            goto cleanup;
+        }
     }
 
-    ret = gpio_pin_interrupt_configure_dt(
-        &button0, GPIO_INT_EDGE_BOTH);
+    for (size_t i = 0; i < ARRAY_SIZE(buttons); i++) {
+        ret = gpio_pin_interrupt_configure_dt(
+            &buttons[i].gpio, GPIO_INT_EDGE_BOTH);
 
-    if (ret < 0) {
-        gpio_remove_callback(button0.port, &button_callback);
+        if (ret < 0) {
+            goto cleanup;
+        }
+    }
+
+    return 0;
+
+cleanup:
+    for (size_t i = 0; i < registered; i++) {
+        (void)gpio_pin_interrupt_configure_dt(
+            &buttons[i].gpio, GPIO_INT_DISABLE);
+
+        (void)gpio_remove_callback(buttons[i].gpio.port,
+                                   &buttons[i].callback);
+
+        (void)k_work_cancel_delayable(&buttons[i].debounce);
     }
 
     return ret;
