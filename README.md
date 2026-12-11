@@ -40,18 +40,20 @@ desktop behavior, including legacy preview fallback.
 
 ## Build
 
-Use the configured nRF Connect SDK environment:
+The application now uses MCUboot and a locally retained signing key. Build a
+NodeLink release package with the installed SDK and toolchain paths:
 
     cd C:\git_projects\lumaseq
-    west build -d build
+    python tools/build_release.py --sdk C:\Nordic\v3.4.1 --toolchain C:\ncs\toolchains\4f5b6ad6dd
 
-The existing build targets nrf54lm20dk/nrf54lm20b/cpuapp. To build from scratch:
+Use --version 1.0.2+0 when preparing the next update. The helper builds with
+sysbuild in build-ota and writes releases/lumaseq-VERSION.nlfw. Reuse the same
+signing key for later BLE updates. A legacy non-sysbuild build is not suitable
+for this firmware configuration.
 
-    west build -b nrf54lm20dk/nrf54lm20b/cpuapp -d build .
-
-Flashing is a separate step. Select the intended probe explicitly:
-
-    west flash -d build --dev-id YOUR_PROBE_ID
+Flashing is separate from building. In NodeLink, use J-Link Firmware
+for the first installation, then the connected board's Firmware tab for newer
+signed versions over Bluetooth. Select the intended USB probe explicitly.
 
 ## Tests
 
@@ -93,3 +95,29 @@ src/board_telemetry.c. See [the wire contract](docs/board-monitor-protocol.md) a
 [the host encoder test](tests/board_monitor/README.md). Build for
 nrf54lm20dk/nrf54lm20b/cpuapp using the Nordic SDK environment. Flashing the updated
 firmware is necessary before NodeLink can discover this optional feature.
+
+## Signed firmware updates
+
+Build with sysbuild to include MCUboot and the encrypted MCUmgr/SMP service.
+Run tools/build_release.py with --sdk and --toolchain to create a NodeLink .nlfw
+package in releases/. Use --version 1.0.2+0 to set the next release version.
+The local ECDSA development key stays outside Git under
+%LOCALAPPDATA%/NodeLink/firmware-keys/. Retain it for future signed updates.
+
+NodeLink provides initial flashing through the DK debugger and BLE upload /
+test boot / application health checks / confirmation. The app does not confirm
+itself; an unconfirmed test image can revert on the next reset. Initial wired
+programming erases stored settings. Bluetooth bonding keys persist across OTA.
+
+## GitHub Releases for NodeLink
+
+NodeLink checks the latest stable release of wags058/lumaseq for a signed .nlfw
+asset. After committing and pushing the new version, add --publish to the
+build_release.py command to build/sign/publish it with the locally retained key.
+The publisher reviews source provenance and refuses uncommitted or unpushed
+firmware. It uploads the signed package, not the private signing key.
+
+Use tools/publish_release.py PACKAGE to review a prepared package without
+publishing; --publish explicitly publishes it. NodeLink users then only need
+Check for updates followed by Update firmware. Source edits alone are not
+installable updates.

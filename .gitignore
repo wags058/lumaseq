@@ -5,3 +5,7 @@ __pycache__/
 /build/
 /build-tests/
 /tests/sequencer/build/
+/build-ota*/
+/build-ota*.log
+/releases/
+*.pem

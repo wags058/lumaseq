@@ -4,6 +4,7 @@
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/kernel.h>
+#include <zephyr/settings/settings.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 
@@ -86,6 +87,12 @@ int ble_init(void)
 
     if (ret < 0) {
         printk("Bluetooth initialization failed: %d\n", ret);
+        return ret;
+    }
+
+    ret = settings_load();
+    if (ret < 0) {
+        printk("Bluetooth settings load failed: %d\n", ret);
         return ret;
     }
 

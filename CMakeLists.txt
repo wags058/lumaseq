@@ -17,6 +17,7 @@ target_sources(app PRIVATE
     src/sequencer_state.c
     src/led_timing.c
     src/board_telemetry.c
+    src/firmware_info.c
     src/board_monitor.c
     )
 
