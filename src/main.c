@@ -4,6 +4,7 @@
 #include "buttons.h"
 #include "pattern_speed.h"
 #include "ble.h"
+#include "board_monitor.h"
 #include "ble_control.h"
 #include <errno.h>
 #include <zephyr/kernel.h>
@@ -263,6 +264,8 @@ int main(void) {
         printk("BLE startup failed: %d\n", ret);
         return ret;
     }
+
+    board_monitor_start();
 
     printk("LumaSeq: ready; press a pattern button to start\n");
 

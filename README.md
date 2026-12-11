@@ -79,3 +79,17 @@ NodeLink lives separately at C:\git_projects\nodelink. It detects the optional
 timing characteristic and displays reported LED transitions with board-relative
 spacing, gaps for missing reports, and per-device diagnostics. Older firmware
 continues to use its clearly labeled estimated preview.
+
+## Board Monitor telemetry
+
+The firmware now reports die temperature, internal MCU supply voltage, and
+board-received Bluetooth RSSI through a separate read/notify service at about 1 Hz.
+NodeLink displays these in its Board Monitor feature tab. Reading and subscribing
+does not change LED playback. The new app.overlay configures the internal VDD ADC
+channel; a pristine build picks it up automatically.
+
+The implementation is in src/board_monitor.c and the portable encoder in
+src/board_telemetry.c. See [the wire contract](docs/board-monitor-protocol.md) and
+[the host encoder test](tests/board_monitor/README.md). Build for
+nrf54lm20dk/nrf54lm20b/cpuapp using the Nordic SDK environment. Flashing the updated
+firmware is necessary before NodeLink can discover this optional feature.
