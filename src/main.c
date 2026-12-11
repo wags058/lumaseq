@@ -34,6 +34,16 @@ static void on_button_press(enum button_id button)
     }
 }
 
+/* Timestamp immediately after all four GPIO writes have succeeded. */
+static int set_output_mask(uint8_t mask)
+{
+    int ret = leds_set_mask(mask);
+    if (ret == 0) {
+        ble_control_publish_timing(mask, (uint64_t)k_uptime_get());
+    }
+    return ret;
+}
+
 static int set_sequence_running(bool run) {
     pattern_timer_stop();
 
@@ -41,12 +51,12 @@ static int set_sequence_running(bool run) {
     k_sem_reset(&pattern_tick);
 
     if (!run) {
-        return leds_set_mask(0x00);
+        return set_output_mask(0x00);
     }
 
     sequencer_reset();
 
-    int ret = leds_set_mask(sequencer_get_mask());
+    int ret = set_output_mask(sequencer_get_mask());
 
     if (ret < 0) {
         return ret;
@@ -297,7 +307,7 @@ int main(void) {
             }
 
             sequencer_advance();
-            ret = leds_set_mask(sequencer_get_mask());
+            ret = set_output_mask(sequencer_get_mask());
         }
 
         if (ret < 0) {

@@ -13,6 +13,8 @@ target_sources(app PRIVATE
     ../../src/control_command.c
     src/test_sequencer_state.c
     ../../src/sequencer_state.c
+    src/test_led_timing.c
+    ../../src/led_timing.c
 )
 
 target_include_directories(app PRIVATE

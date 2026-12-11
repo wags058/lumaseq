@@ -15,6 +15,7 @@ target_sources(app PRIVATE
     src/control_command.c
     src/ble_control.c
     src/sequencer_state.c
+    src/led_timing.c
     )
 
 target_include_directories(app PRIVATE include)

@@ -1,4 +1,5 @@
 #include "ble.h"
+#include "ble_control.h"
 
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
@@ -61,6 +62,7 @@ static void on_connected(struct bt_conn *conn, uint8_t err)
 static void on_disconnected(struct bt_conn *conn, uint8_t reason)
 {
     (void)conn;
+    ble_control_timing_disconnected();
 
     printk("BLE disconnected: reason 0x%02x\n",
            (unsigned int)reason);
