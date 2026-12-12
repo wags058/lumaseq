@@ -10,17 +10,17 @@ static void reset_speed(void *fixture)
 
 ZTEST_SUITE(pattern_speed, NULL, NULL, reset_speed, NULL, NULL);
 
-/** @brief Default and reset interval are 500 ms. */
+/** @brief Default and reset interval are 400 ms. */
 ZTEST(pattern_speed, test_default_and_reset)
 {
-    zassert_equal(pattern_speed_get_ms(), 500U,
+    zassert_equal(pattern_speed_get_ms(), 400U,
                   "Expected default interval");
 
     pattern_speed_faster();
     pattern_speed_reset();
 
-    zassert_equal(pattern_speed_get_ms(), 500U,
-                  "Reset must restore 500 ms");
+    zassert_equal(pattern_speed_get_ms(), 400U,
+                  "Reset must restore 400 ms");
 }
 
 /** @brief Each adjustment changes the interval by 100 ms. */
@@ -29,20 +29,20 @@ ZTEST(pattern_speed, test_adjustment_steps)
     zassert_true(pattern_speed_faster(),
                  "Expected a faster setting");
 
-    zassert_equal(pattern_speed_get_ms(), 400U,
-                  "Expected 400 ms");
+    zassert_equal(pattern_speed_get_ms(), 300U,
+                  "Expected 300 ms");
 
     zassert_true(pattern_speed_faster(),
                  "Expected another faster setting");
 
-    zassert_equal(pattern_speed_get_ms(), 300U,
-                  "Expected 300 ms");
+    zassert_equal(pattern_speed_get_ms(), 200U,
+                  "Expected 200 ms");
 
     zassert_true(pattern_speed_slower(),
                  "Expected a slower setting");
 
-    zassert_equal(pattern_speed_get_ms(), 400U,
-                  "Expected 400 ms");
+    zassert_equal(pattern_speed_get_ms(), 300U,
+                  "Expected 300 ms");
 }
 
 /** @brief Repeated faster commands stop at 100 ms. */

@@ -3,6 +3,8 @@
 A Zephyr BLE LED sequencer for the nRF54LM20 DK. Four board LEDs support Chase
 and Alternating pairs, Start/Stop, and step intervals from 100 to 1000 ms.
 Physical buttons and the NodeLink desktop workbench share the same controls.
+Firmware 1.0.2 starts stopped with a 400 ms step interval (previously 500 ms).
+You can still select any supported interval from NodeLink or the board buttons.
 
 ## BLE interface
 
@@ -46,7 +48,7 @@ NodeLink release package with the installed SDK and toolchain paths:
     cd C:\git_projects\lumaseq
     python tools/build_release.py --sdk C:\Nordic\v3.4.1 --toolchain C:\ncs\toolchains\4f5b6ad6dd
 
-Use --version 1.0.2+0 when preparing the next update. The helper builds with
+Use --version with a newer version when preparing an update, for example 1.0.3+0. The helper builds with
 sysbuild in build-ota and writes releases/lumaseq-VERSION.nlfw. Reuse the same
 signing key for later BLE updates. A legacy non-sysbuild build is not suitable
 for this firmware configuration.
@@ -100,7 +102,7 @@ firmware is necessary before NodeLink can discover this optional feature.
 
 Build with sysbuild to include MCUboot and the encrypted MCUmgr/SMP service.
 Run tools/build_release.py with --sdk and --toolchain to create a NodeLink .nlfw
-package in releases/. Use --version 1.0.2+0 to set the next release version.
+package in releases/. Use --version 1.0.3+0 to set the next release version.
 The local ECDSA development key stays outside Git under
 %LOCALAPPDATA%/NodeLink/firmware-keys/. Retain it for future signed updates.
 

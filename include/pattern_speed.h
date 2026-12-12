@@ -6,7 +6,7 @@
 
 #define PATTERN_SPEED_MIN_MS     100U
 #define PATTERN_SPEED_MAX_MS     1000U
-#define PATTERN_SPEED_DEFAULT_MS 500U
+#define PATTERN_SPEED_DEFAULT_MS 400U
 #define PATTERN_SPEED_STEP_MS    100U
 
 void pattern_speed_reset(void);
