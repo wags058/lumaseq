@@ -46,7 +46,16 @@ The application now uses MCUboot and a locally retained signing key. Build a
 NodeLink release package with the installed SDK and toolchain paths:
 
     cd C:\git_projects\lumaseq
-    python tools/build_release.py --sdk C:\Nordic\v3.4.1 --toolchain C:\ncs\toolchains\4f5b6ad6dd
+    python tools/build_release.py --sdk C:\ncs\v3.4.3 --toolchain C:\ncs\toolchains\5f5ef0cea0
+
+The project is validated with nRF Connect SDK 3.4.3. In VS Code, select the
+`build-ota/lumaseq` application context so Kconfig and C/C++ use the application
+configuration rather than the top-level sysbuild configuration. The C/C++
+configuration provider follows the active Nordic build. When changing SDKs,
+perform a pristine build before using the release helper.
+Use **Disable (Workspace)** for the generic Microsoft CMake Tools extension in
+this workspace; nRF Connect manages Zephyr configuration and builds. Terminal
+CMake commands for the host tests remain available.
 
 Use --version with a newer version when preparing an update, for example 1.0.3+0. The helper builds with
 sysbuild in build-ota and writes releases/lumaseq-VERSION.nlfw. Reuse the same

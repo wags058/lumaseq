@@ -2,5 +2,6 @@
     "nrf-connect.applications": [
         "${workspaceFolder}",
         "${workspaceFolder}\\tests\\sequencer"
-    ]
+    ],
+    "C_Cpp.default.configurationProvider": "nordic-semiconductor.nrf-connect"
 }

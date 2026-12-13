@@ -11,7 +11,7 @@ from pathlib import Path
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sdk", required=True, type=Path, help="SDK workspace, e.g. C:/Nordic/v3.4.1")
+    parser.add_argument("--sdk", required=True, type=Path, help="SDK workspace, e.g. C:/ncs/v3.4.3")
     parser.add_argument("--toolchain", required=True, type=Path, help="Installed toolchain directory")
     parser.add_argument("--build-dir", default="build-ota")
     parser.add_argument("--key", type=Path, help="Existing ECDSA P-256 signing key")
