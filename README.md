@@ -132,3 +132,14 @@ Use tools/publish_release.py PACKAGE to review a prepared package without
 publishing; --publish explicitly publishes it. NodeLink users then only need
 Check for updates followed by Update firmware. Source edits alone are not
 installable updates.
+
+## Morse code
+
+Firmware 1.0.3 adds the optional **Morse code** feature. NodeLink sends text in
+small chunks with board-reported buffer capacity; messages have no fixed length
+limit. LED0 displays dashes and LED2 displays dots, with adjustable dot duration,
+Send message, Stop, and board-reported progress. Starting Morse pauses the
+sequencer; disconnecting or a sequencer control cancels it.
+
+Update the board firmware and reconnect to discover the new tab. Older firmware
+continues working with its existing tabs. See [Morse protocol and behavior](docs/morse-protocol.md).

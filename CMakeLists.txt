@@ -19,6 +19,8 @@ target_sources(app PRIVATE
     src/board_telemetry.c
     src/firmware_info.c
     src/board_monitor.c
+    src/morse.c
+    src/ble_morse.c
     )
 
 target_include_directories(app PRIVATE include)

@@ -6,11 +6,14 @@
 #include "ble.h"
 #include "board_monitor.h"
 #include "ble_control.h"
+#include "ble_morse.h"
 #include <errno.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 #include <stdbool.h>
 #include <zephyr/sys/util.h>
+
+static struct morse_player morse;
 
 K_SEM_DEFINE(pattern_tick, 0, 1);
 K_SEM_DEFINE(chase_press, 0, K_SEM_MAX_LIMIT);
@@ -205,6 +208,36 @@ static void publish_state(bool running)
     }
 }
 
+static int apply_morse_command(const struct morse_command *command, bool *running)
+{
+    int ret = 0;
+    if (command->operation == MORSE_START) {
+        ret = set_sequence_running(false);
+        if (ret == 0) {
+            *running = false;
+            ret = morse_start(&morse, command->run_id, command->unit_ms);
+        }
+    } else if (command->operation == MORSE_STOP &&
+               (command->run_id == 0U || command->run_id == morse.run_id)) {
+        if (morse.active) {
+            morse_stop(&morse);
+            ret = set_output_mask(0U);
+        }
+    } else if (command->run_id == morse.run_id && morse.active) {
+        if (command->operation == MORSE_DATA) {
+            ret = morse_enqueue(&morse, command->data, command->length);
+            if (ret < 0) {
+                morse_stop(&morse);
+                morse.status = MORSE_ERROR;
+                ret = set_output_mask(0U);
+            }
+        } else if (command->operation == MORSE_FINISH) {
+            morse_finish(&morse);
+        }
+    }
+    return ret;
+}
+
 int main(void) {
     bool running = false;
 
@@ -234,7 +267,11 @@ int main(void) {
         K_POLL_EVENT_INITIALIZER(
             K_POLL_TYPE_MSGQ_DATA_AVAILABLE,
             K_POLL_MODE_NOTIFY_ONLY,
-            &ble_command_queue)
+            &ble_command_queue),
+        K_POLL_EVENT_INITIALIZER(
+            K_POLL_TYPE_MSGQ_DATA_AVAILABLE,
+            K_POLL_MODE_NOTIFY_ONLY,
+            &morse_command_queue)
     };
 
     int ret = leds_init();
@@ -277,12 +314,28 @@ int main(void) {
             events[i].state = K_POLL_STATE_NOT_READY;
         }
 
-        ret = k_poll(events, ARRAY_SIZE(events), K_FOREVER);
+        int64_t delay = morse_delay(&morse, (uint64_t)k_uptime_get());
+        ret = k_poll(events, ARRAY_SIZE(events),
+                     delay < 0 ? K_FOREVER : K_MSEC(delay));
 
-        if (ret < 0) {
+        if (ret < 0 && ret != -EAGAIN) {
             pattern_timer_stop();
             printk("Event wait failed: %d\n", ret);
             return ret;
+        }
+
+        ret = 0;
+        struct morse_command morse_command;
+        bool manual_event = k_sem_count_get(&chase_press) ||
+            k_sem_count_get(&pairs_press) || k_sem_count_get(&faster_press) ||
+            k_sem_count_get(&slower_press) ||
+            k_msgq_num_used_get(&ble_command_queue);
+        if (manual_event && morse.active) {
+            morse_stop(&morse);
+            ret = set_output_mask(0U);
+            if (ret < 0) {
+                return ret;
+            }
         }
 
         /* Handle one control event before processing timer ticks. */
@@ -301,16 +354,25 @@ int main(void) {
                        &command,
                        K_NO_WAIT) == 0) {
             ret = apply_control_command(&command, &running);
+        } else if (k_msgq_get(&morse_command_queue, &morse_command,
+                              K_NO_WAIT) == 0) {
+            ret = apply_morse_command(&morse_command, &running);
         } else {
             control_event = false;
 
-            if (k_sem_take(&pattern_tick, K_NO_WAIT) != 0 ||
-                !running) {
-                continue;
+            if (k_sem_take(&pattern_tick, K_NO_WAIT) == 0 && running) {
+                sequencer_advance();
+                ret = set_output_mask(sequencer_get_mask());
             }
+        }
 
-            sequencer_advance();
-            ret = set_output_mask(sequencer_get_mask());
+        if (ret == 0) {
+            uint8_t previous_mask = morse.mask;
+            morse_step(&morse, (uint64_t)k_uptime_get());
+            if (morse.mask != previous_mask) {
+                ret = set_output_mask(morse.mask);
+            }
+            ble_morse_publish(&morse);
         }
 
         if (ret < 0) {
