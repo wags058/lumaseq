@@ -1,70 +1,194 @@
+/*
+ * Portable inference for the selected Conv1D / LSTM / ordinal-pooling model.
+ * Matrices stay quantized in flash. Biases, states, and accumulation are float32.
+ * Pool each recurrent output immediately: retaining all 64 outputs would waste
+ * 30,720 bytes of RAM without changing the classifier's result.
+ */
 #include "morse_nn.h"
+
 #include <math.h>
 #include <string.h>
+
 #include "morse_weights.inc"
-#define U 120
-static float history[64][U];
-static void mv(const struct matrix *m, const float *x, float *y)
+
+enum {
+    LSTM_UNITS = 120,
+    LOCAL_FEATURES = 32,
+    STEM_FEATURES = LOCAL_FEATURES + 1,
+    ORDINAL_CLASSES = 6,
+    SLOT_COUNT = 5,
+    SLOT_FEATURES = 17,
+    SLOT_INPUTS = SLOT_FEATURES + 1,
+    SLOT_EMBEDDING = 24,
+    ELEMENT_CLASSES = 3,
+    CHARACTER_FEATURES = 64,
+    CONTEXT_FEATURES = SLOT_COUNT * SLOT_EMBEDDING +
+                       SLOT_COUNT * ELEMENT_CLASSES +
+                       ORDINAL_CLASSES + 2 * LSTM_UNITS,
+};
+
+enum activation {
+    LINEAR,
+    RELU,
+    TANH,
+};
+
+/* Add x * W to y. The scale is shared by every int8 weight in a matrix. */
+static void matrix_accumulate(const struct matrix *matrix,
+                              const float *input, float *output)
 {
-    for(unsigned i=0;i<m->rows;i++) {
-        float a=x[i]*m->scale;
-        const int8_t *w=m->w+i*m->cols;
-        for(unsigned j=0;j<m->cols;j++) y[j]+=a*w[j];
+    for (unsigned row = 0; row < matrix->rows; row++) {
+        float value = input[row] * matrix->scale;
+        const int8_t *weights = matrix->w + row * matrix->cols;
+
+        for (unsigned col = 0; col < matrix->cols; col++) {
+            output[col] += value * weights[col];
+        }
     }
 }
-static float sigmoid(float x) { return 1.0f/(1.0f+expf(-x)); }
-static void dense(const struct matrix *m,const float *bias,const float *x,float *y,int act)
+
+static float sigmoid(float value)
 {
-    memcpy(y,bias,m->cols*sizeof(float));mv(m,x,y);
-    for(unsigned j=0;j<m->cols;j++) {
-        if(act==1 && y[j]<0) y[j]=0;
-        if(act==2) y[j]=tanhf(y[j]);
+    return 1.0f / (1.0f + expf(-value));
+}
+
+static void dense(const struct matrix *matrix, const float *bias,
+                  const float *input, float *output, enum activation activation)
+{
+    memcpy(output, bias, matrix->cols * sizeof(float));
+    matrix_accumulate(matrix, input, output);
+
+    for (unsigned col = 0; col < matrix->cols; col++) {
+        if (activation == RELU && output[col] < 0.0f) {
+            output[col] = 0.0f;
+        } else if (activation == TANH) {
+            output[col] = tanhf(output[col]);
+        }
     }
 }
-static void step(const struct matrix *k,const struct matrix *r,const float *b,
-                 const float *x,float *h,float *c)
+
+static void lstm_step(const struct matrix *kernel,
+                      const struct matrix *recurrent, const float *bias,
+                      const float *input, float *hidden, float *cell)
 {
-    float gates[4*U];memcpy(gates,b,sizeof(gates));mv(k,x,gates);mv(r,h,gates);
-    for(unsigned j=0;j<U;j++) {
-        c[j]=sigmoid(gates[U+j])*c[j]+sigmoid(gates[j])*tanhf(gates[2*U+j]);
-        h[j]=sigmoid(gates[3*U+j])*tanhf(c[j]);
+    /* Keras gate order is input, forget, cell candidate, output. */
+    float gates[4 * LSTM_UNITS];
+
+    memcpy(gates, bias, sizeof(gates));
+    matrix_accumulate(kernel, input, gates);
+    matrix_accumulate(recurrent, hidden, gates);
+
+    for (unsigned unit = 0; unit < LSTM_UNITS; unit++) {
+        cell[unit] = sigmoid(gates[LSTM_UNITS + unit]) * cell[unit] +
+                     sigmoid(gates[unit]) * tanhf(gates[2 * LSTM_UNITS + unit]);
+        hidden[unit] = sigmoid(gates[3 * LSTM_UNITS + unit]) * tanhf(cell[unit]);
     }
 }
-int morse_nn_predict(const uint8_t input[64],float logits[36])
+
+int morse_nn_predict(const uint8_t envelope[MORSE_NN_SAMPLES],
+                     float logits[MORSE_NN_CLASSES])
 {
-    float h1[U]={0},c1[U]={0},h2[U]={0},c2[U]={0};
-    float stem[33],conv_input[3];
-    for(unsigned t=0;t<64;t++) {
-        for(unsigned k=0;k<3;k++) conv_input[k]=t+k>=2 ? input[t+k-2]/255.0f : 0;
-        stem[0]=input[t]/255.0f;
-        dense(&local_features_kernel,B_local_features,conv_input,stem+1,1);
-        step(&timing_lstm_1_kernel,&timing_lstm_1_recurrent,B_timing_lstm_1,stem,h1,c1);
-        step(&timing_lstm_2_kernel,&timing_lstm_2_recurrent,B_timing_lstm_2,h1,h2,c2);
-        memcpy(history[t],h2,sizeof(h2));
+    float hidden1[LSTM_UNITS] = {0};
+    float cell1[LSTM_UNITS] = {0};
+    float hidden2[LSTM_UNITS] = {0};
+    float cell2[LSTM_UNITS] = {0};
+    float slots[SLOT_COUNT][SLOT_INPUTS] = {{0}};
+    float mass[ORDINAL_CLASSES] = {0};
+    float mean[LSTM_UNITS] = {0};
+    float maximum[LSTM_UNITS];
+
+    for (unsigned unit = 0; unit < LSTM_UNITS; unit++) {
+        maximum[unit] = -INFINITY;
     }
-    float sums[5][18]={{0}},mass[6]={0},avg[U]={0},maxima[U];
-    for(unsigned j=0;j<U;j++) maxima[j]=-INFINITY;
-    for(unsigned t=0;t<64;t++) {
-        float p[6],f[17],total=0,peak=-INFINITY;
-        dense(&ordinal_kernel,B_ordinal,history[t],p,0);
-        for(unsigned i=0;i<6;i++) if(p[i]>peak) peak=p[i];
-        for(unsigned i=0;i<6;i++) {p[i]=expf(p[i]-peak);total+=p[i];}
-        for(unsigned i=0;i<6;i++) {p[i]/=total;mass[i]+=p[i]/64;}
-        f[0]=input[t]/255.0f;
-        dense(&slot_projection_kernel,B_slot_projection,history[t],f+1,2);
-        for(unsigned i=0;i<5;i++) for(unsigned j=0;j<17;j++) sums[i][j]+=p[i+1]*f[j]/64;
-        for(unsigned j=0;j<U;j++) {avg[j]+=history[t][j]/64;if(history[t][j]>maxima[j]) maxima[j]=history[t][j];}
+
+    for (unsigned time = 0; time < MORSE_NN_SAMPLES; time++) {
+        float convolution_input[3];
+        float stem[STEM_FEATURES];
+
+        /* Causal kernel: two preceding samples, then the current sample. */
+        for (unsigned tap = 0; tap < 3; tap++) {
+            convolution_input[tap] = time + tap >= 2U ?
+                envelope[time + tap - 2U] / 255.0f : 0.0f;
+        }
+        stem[0] = envelope[time] / 255.0f;
+        dense(&local_features_kernel, B_local_features,
+              convolution_input, stem + 1, RELU);
+        lstm_step(&timing_lstm_1_kernel, &timing_lstm_1_recurrent,
+                  B_timing_lstm_1, stem, hidden1, cell1);
+        lstm_step(&timing_lstm_2_kernel, &timing_lstm_2_recurrent,
+                  B_timing_lstm_2, hidden1, hidden2, cell2);
+
+        float probability[ORDINAL_CLASSES];
+        float projection[SLOT_FEATURES];
+        float peak = -INFINITY;
+        float total = 0.0f;
+
+        dense(&ordinal_kernel, B_ordinal, hidden2, probability, LINEAR);
+        for (unsigned ordinal = 0; ordinal < ORDINAL_CLASSES; ordinal++) {
+            if (probability[ordinal] > peak) {
+                peak = probability[ordinal];
+            }
+        }
+        for (unsigned ordinal = 0; ordinal < ORDINAL_CLASSES; ordinal++) {
+            probability[ordinal] = expf(probability[ordinal] - peak);
+            total += probability[ordinal];
+        }
+        for (unsigned ordinal = 0; ordinal < ORDINAL_CLASSES; ordinal++) {
+            probability[ordinal] /= total;
+            mass[ordinal] += probability[ordinal] / MORSE_NN_SAMPLES;
+        }
+
+        projection[0] = envelope[time] / 255.0f;
+        dense(&slot_projection_kernel, B_slot_projection,
+              hidden2, projection + 1, TANH);
+        for (unsigned slot = 0; slot < SLOT_COUNT; slot++) {
+            for (unsigned feature = 0; feature < SLOT_FEATURES; feature++) {
+                slots[slot][feature] += probability[slot + 1] *
+                    projection[feature] / MORSE_NN_SAMPLES;
+            }
+        }
+        for (unsigned unit = 0; unit < LSTM_UNITS; unit++) {
+            mean[unit] += hidden2[unit] / MORSE_NN_SAMPLES;
+            if (hidden2[unit] > maximum[unit]) {
+                maximum[unit] = hidden2[unit];
+            }
+        }
     }
-    float context[381],elements[15];
-    for(unsigned i=0;i<5;i++) {
-        sums[i][17]=mass[i+1];
-        dense(&slot_embedding_kernel,B_slot_embedding,sums[i],context+24*i,1);
-        dense(&elements_kernel,B_elements,context+24*i,elements+3*i,0);
+
+    float context[CONTEXT_FEATURES];
+    float elements[SLOT_COUNT * ELEMENT_CLASSES];
+
+    for (unsigned slot = 0; slot < SLOT_COUNT; slot++) {
+        slots[slot][SLOT_FEATURES] = mass[slot + 1];
+        dense(&slot_embedding_kernel, B_slot_embedding, slots[slot],
+              context + slot * SLOT_EMBEDDING, RELU);
+        dense(&elements_kernel, B_elements, context + slot * SLOT_EMBEDDING,
+              elements + slot * ELEMENT_CLASSES, LINEAR);
     }
-    memcpy(context+120,elements,sizeof(elements));memcpy(context+135,mass,sizeof(mass));
-    memcpy(context+141,avg,sizeof(avg));memcpy(context+261,maxima,sizeof(maxima));
-    float features[64];dense(&character_features_kernel,B_character_features,context,features,1);
-    dense(&character_kernel,B_character,features,logits,0);
-    int best=0;for(int i=1;i<36;i++) if(logits[i]>logits[best]) best=i;
+
+    /* Same concatenation order as the selected Keras character head. */
+    unsigned offset = SLOT_COUNT * SLOT_EMBEDDING;
+
+    memcpy(context + offset, elements, sizeof(elements));
+    offset += SLOT_COUNT * ELEMENT_CLASSES;
+    memcpy(context + offset, mass, sizeof(mass));
+    offset += ORDINAL_CLASSES;
+    memcpy(context + offset, mean, sizeof(mean));
+    offset += LSTM_UNITS;
+    memcpy(context + offset, maximum, sizeof(maximum));
+
+    float features[CHARACTER_FEATURES];
+
+    dense(&character_features_kernel, B_character_features,
+          context, features, RELU);
+    dense(&character_kernel, B_character, features, logits, LINEAR);
+
+    int best = 0;
+
+    for (unsigned character = 1; character < MORSE_NN_CLASSES; character++) {
+        if (logits[character] > logits[best]) {
+            best = (int)character;
+        }
+    }
     return best;
 }

@@ -4,6 +4,6 @@
   "keras_accuracy": 0.8722222222222222,
   "portable_accuracy": 0.8722222222222222,
   "max_logit_difference": 2.873199462890625,
-  "host_seconds": 1.5127813590000017,
-  "note": "Host test on synthetic envelopes; board latency and microphone accuracy are separate"
+  "host_seconds": 1.0468025000000019,
+  "note": "Synthetic envelopes; board latency and microphone accuracy are separate"
 }

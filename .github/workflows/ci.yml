@@ -1,0 +1,32 @@
+name: Portable firmware checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install source checker
+        run: python -m pip install ruff==0.17.8
+      - name: Check Python tools
+        run: |
+          python -m ruff check model tools tests
+          python -m ruff format --check model tools tests
+      - name: Build portable C tests
+        run: |
+          cmake -S tests/host -B build-host -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-host --parallel 2
+      - name: Run portable firmware and classifier tests
+        run: ctest --test-dir build-host --output-on-failure
+      - name: Test firmware release validation
+        run: python -m unittest discover -s tests -p test_release_publisher.py

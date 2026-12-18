@@ -20,13 +20,13 @@ target_sources(app PRIVATE
     src/firmware_info.c
     src/board_monitor.c
     src/morse.c
-    src/morse_nn.c
-    src/ble_morse_receive.c
     src/ble_morse.c
     )
 
 target_include_directories(app PRIVATE include)
-target_include_directories(app PRIVATE model)
-
-# The neural matrix loops need speed optimization for live reception.
-set_source_files_properties(src/morse_nn.c PROPERTIES COMPILE_OPTIONS "-O3")
+if(CONFIG_LUMASEQ_MORSE_RECEIVE)
+    target_sources(app PRIVATE src/morse_nn.c src/ble_morse_receive.c)
+    target_include_directories(app PRIVATE model)
+    # Keep neural matrix operations fast while the rest of the app uses -Os.
+    set_source_files_properties(src/morse_nn.c PROPERTIES COMPILE_OPTIONS "-O3")
+endif()
