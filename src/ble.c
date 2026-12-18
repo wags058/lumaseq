@@ -1,3 +1,4 @@
+#include "ble_morse_receive.h"
 #include "ble.h"
 #include "ble_control.h"
 #include "ble_morse.h"
@@ -66,6 +67,7 @@ static void on_disconnected(struct bt_conn *conn, uint8_t reason)
     (void)conn;
     ble_control_timing_disconnected();
     ble_morse_disconnected();
+    ble_morse_receive_disconnected();
 
     printk("BLE disconnected: reason 0x%02x\n",
            (unsigned int)reason);

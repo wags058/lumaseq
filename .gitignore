@@ -9,3 +9,7 @@ __pycache__/
 /build-ota*.log
 /releases/
 *.pem
+
+# Local Morse receive build products
+/build-*/
+model/*.so

@@ -20,7 +20,13 @@ target_sources(app PRIVATE
     src/firmware_info.c
     src/board_monitor.c
     src/morse.c
+    src/morse_nn.c
+    src/ble_morse_receive.c
     src/ble_morse.c
     )
 
 target_include_directories(app PRIVATE include)
+target_include_directories(app PRIVATE model)
+
+# The neural matrix loops need speed optimization for live reception.
+set_source_files_properties(src/morse_nn.c PROPERTIES COMPILE_OPTIONS "-O3")

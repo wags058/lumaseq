@@ -1,0 +1,9 @@
+{
+  "examples": 360,
+  "argmax_agreement": 0.9944444444444445,
+  "keras_accuracy": 0.8722222222222222,
+  "portable_accuracy": 0.8722222222222222,
+  "max_logit_difference": 2.873199462890625,
+  "host_seconds": 1.5127813590000017,
+  "note": "Host test on synthetic envelopes; board latency and microphone accuracy are separate"
+}

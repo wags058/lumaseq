@@ -1,0 +1,13 @@
+{
+  "source_sha256": "6c9a40734b62f567f27c5e1ffe5189e7edf5e49d4373f83fbc8b5dcb0324afed",
+  "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+  "input": [
+    64,
+    1
+  ],
+  "envelope_rate_hz": 16,
+  "lstm_units": 120,
+  "format": "symmetric int8 matrices, float32 biases/activations",
+  "scope": "isolated A-Z/0-9 envelopes; segmentation and tone extraction on PC",
+  "selected_model": "coherent timing 120, epoch 24, direct character output"
+}

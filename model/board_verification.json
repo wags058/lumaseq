@@ -1,0 +1,19 @@
+{
+  "validated_on": "2026-12-16",
+  "board": "nrf54lm20dk/nrf54lm20b/cpuapp",
+  "firmware_version": "1.0.4+0",
+  "model_sha256": "6c9a40734b62f567f27c5e1ffe5189e7edf5e49d4373f83fbc8b5dcb0324afed",
+  "flashed_hex_sha256": "da0530c1f0ea06de4f0bbecbbe064b9527bd8e94ae5f001ddadb14b5e6999cde",
+  "desktop_tests_passed": 406,
+  "desktop_hardware_tests_skipped": 7,
+  "board_regression_inputs": 36,
+  "board_predictions_matching_portable_C": 36,
+  "inference_milliseconds_min": 1261,
+  "inference_milliseconds_max": 1267,
+  "synthetic_pcm_frontend_board_result": "SOS",
+  "gui_board_reply_to_text_field_passed": true,
+  "microphone_capture_test_passed": true,
+  "real_microphone_decoding_accuracy_measured": false,
+  "application_flash_bytes": 424632,
+  "application_ram_bytes": 101244
+}
