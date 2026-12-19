@@ -10,6 +10,33 @@ The application demonstrates event-driven firmware, bounded message queues,
 versioned GATT services, telemetry, signed updates, streamed Morse playback, and
 an optional on-device neural Morse decoder.
 
+I built LumaSeq alongside NodeLink to work on firmware and desktop integration
+together: a command crosses BLE, the board applies it, and the desktop shows what
+the board reports back.
+
+## Project status
+
+LumaSeq is a working portfolio prototype that remains under development.
+LED sequencing, physical controls, board telemetry, signed firmware tools, and
+Morse transmission are implemented and covered by software tests and selected
+hardware checks.
+
+**The neural Morse decoder is unfinished.** The exported model runs on the board
+and returns results to NodeLink, but reliable microphone decoding has not been
+established. Recognition accuracy, character framing, and sustained throughput
+still need work. The receiver is an experimental part of this project.
+
+| Area | Current status |
+| --- | --- |
+| LED sequencing and controls | Implemented; usable from physical buttons or NodeLink |
+| BLE state and telemetry | Implemented, with versioned packets and bounded reporting |
+| Morse transmission | Implemented, with timing owned by the firmware |
+| Neural Morse reception | Experimental and unfinished |
+| Full and lean firmware variants | Cross-compiled; lean excludes the receiver and its model |
+
+The build and test notes below distinguish checks on the current source from
+earlier measurements taken on the physical board.
+
 ## Hardware and tools
 
 | Item | Validated configuration |
@@ -25,6 +52,25 @@ The four on-board LEDs and buttons are sufficient for sequencing and telemetry.
 Neural reception uses the computer's microphone; no microphone is attached to
 the development kit.
 
+## Design
+
+| Part | Responsibility |
+| --- | --- |
+| Main application | Apply queued controls and coordinate sequencing and Morse playback |
+| GPIO and timing modules | Update LEDs, capture button events, and schedule pattern changes |
+| BLE adapters | Validate incoming commands and publish state, timing, and telemetry |
+| Board monitor | Collect the measurements exposed to NodeLink |
+| Optional inference worker | Classify uploaded envelopes outside the BLE callback path |
+| Host tools | Build signed packages, verify the model export, and publish explicitly selected releases |
+
+Button and timer callbacks signal work for the application to handle. BLE writes
+are validated before being queued. Keeping those paths short avoids running
+sequence control or neural inference directly inside a Bluetooth callback.
+
+The desktop and firmware share packet formats, but neither assumes that a
+successful write means the requested state has already been applied. State
+notifications provide that feedback.
+
 ## Behavior
 
 - Startup is stopped, with all LEDs off and a 400 ms sequence interval.
@@ -36,6 +82,22 @@ the development kit.
   disconnect or manual sequencing controls.
 - Optional neural reception classifies 64-sample amplitude envelopes supplied by
   NodeLink. Computation runs on a separate low-priority worker.
+
+## Try it with NodeLink
+
+1. Build a signed package using the instructions below.
+2. Use NodeLink's **J-Link Firmware** tool for initial programming through the
+   development kit's debug USB connection.
+3. Connect to the board over BLE in NodeLink. Start a chase or alternating-pairs
+   pattern and change the interval.
+4. Compare physical LEDs with the reported state and timing display. Try the
+   on-board controls as well.
+5. Open Board Monitor, then transmit a short message with Morse playback.
+
+The board starts stopped with its LEDs off. Ordinary sequencing continues after
+the desktop disconnects; streamed Morse playback is cancelled on disconnect.
+The full build exposes the experimental Morse receive service. A lean build
+omits that service, so NodeLink does not offer its receive tab.
 
 ## Firmware size and ownership
 
@@ -49,9 +111,27 @@ The classifier pools recurrent outputs as they are produced, avoiding a
 GATT service are then excluded from the image. Sequencing, telemetry, firmware
 updates, and Morse transmission remain available.
 
-Build measurements and the decoder's numerical checks are documented in
-[the selected model notes](model/README.md). SDK/Bluetooth memory is separate
-from the application modules' fixed storage.
+Current application linker measurements, using nRF Connect SDK 3.4.3:
+
+| Configuration | Flash | Reserved RAM |
+| --- | ---: | ---: |
+| Previous full build, 1.0.4 | 424,632 B | 101,244 B |
+| Full build, 1.0.5 | 424,704 B | 70,556 B |
+| Lean build, 1.0.5 | 189,792 B | 56,924 B |
+
+Removing the recurrent history allocation saved 30,688 bytes of reserved RAM
+in the full build, about 30%, with all 360 saved classifier predictions unchanged.
+The lean ELF was also checked to confirm that receiver, classifier, weights, and
+inference-thread symbols were absent.
+
+These figures cover the application image, including its reserved thread stacks.
+They exclude the separate MCUboot image and are not runtime high-water
+measurements. Both current variants were cross-compiled; that review did not
+reflash the connected board or measure new on-board latency.
+
+Build records and numerical checks are in [the selected model notes](model/README.md)
+and [build verification](model/build_verification.json). SDK/Bluetooth allocations
+are separate from the application modules' fixed storage.
 
 ## Build a signed package
 
@@ -124,6 +204,34 @@ The Zephyr suite is under `tests/sequencer/`. Run it on an explicitly selected
 test board and restore the application afterward. NodeLink also provides opt-in
 BLE and GUI hardware tests.
 
+## Unfinished Morse receiver
+
+The microphone is on the computer. NodeLink extracts the selected tone, frames
+individual characters, and sends a 64-sample envelope to the development board.
+The board runs one exported neural classifier in C and returns a character,
+sequence number, input checksum, and inference duration.
+
+The selected graph uses a causal Conv1D stem, two forward LSTM layers with 120
+units each, and pooled character features. Weight matrices are stored as int8
+values in flash; accumulation and activations use float32. No TensorFlow runtime
+or training code is included in the firmware.
+
+The implemented interface supports A-Z and 0-9. Tone selection, sending-speed
+configuration, and word spacing belong to the desktop front end. The 1.0.4 board
+baseline measured about 1.27 seconds per character, plus BLE transfer time.
+Long or fast streams can fill the bounded queue and stop capture.
+
+The saved synthetic regression fixture checks C/Keras agreement and guards
+against implementation changes. It is not a real-audio accuracy test. Reliable
+microphone recognition, more robust framing, and improved throughput remain
+unfinished work. Future model changes can keep the same interface if their
+input/output contract stays compatible.
+
+For microphone setup and the complete data path, see
+[NodeLink's receiver notes](https://github.com/wags058/nodelink/blob/main/docs/morse-receive.md).
+Model provenance, benchmark conditions, and export instructions are in
+[model/README.md](model/README.md).
+
 ## Protocols and limitations
 
 [NodeLink's LumaSeq protocol](https://github.com/wags058/nodelink/blob/main/docs/lumaseq-protocol.md)
@@ -133,8 +241,9 @@ describes commands, state, and LED timing. Local documents cover
 
 Reported LED timing is software timing, not an oscilloscope measurement.
 MCU supply voltage is not USB input voltage or received charging power.
-The neural receiver is a prototype with limited throughput and unmeasured
-real microphone accuracy; synthetic benchmarks are documented separately.
+Software checks do not emulate the radio, GPIO hardware, or actual room audio.
+Synthetic model results, host tests, firmware builds, and hardware measurements
+are separate forms of validation.
 
 ## Licensing
 

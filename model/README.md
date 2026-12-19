@@ -1,10 +1,16 @@
 # Selected Morse receive model
 
+**Status: experimental and unfinished.** This is the current model used by the
+receiver prototype, not a finished decoder. Export verification and saved
+synthetic predictions check the implementation; they do not establish reliable
+recognition from a microphone. Accuracy, framing, and sustained throughput need
+further work before this can be treated as a dependable receiver.
+
 `selected.keras` is the sole retained trained model: coherent timing, epoch 24, two forward LSTM layers with 120 units each and ordinal slot pooling. The deployed classification path includes a causal Conv1D stem, both LSTMs, ordinal/slot projections, element context, and the character head. Unused auxiliary training heads are excluded from C inference.
 
 Input: 64 amplitude samples at 16 Hz, normalized to 0–1. Firmware accepts uint8 samples and divides by 255. Output: A–Z then 0–9. Microphone tone extraction, isolated-character framing and spaces are handled on the computer. This is a first fixed-speed receiver, not an end-to-end raw-audio or automatic-speed model.
 
-`morse_weights.inc` contains symmetric int8 matrices and float32 biases. Activations and accumulation use float32. This avoids storing float32 matrices on the board; it is not a fully integer neural runtime. `src/morse_nn.c` implements the exported graph uses caller-thread stack storage and no heap. Pooling is accumulated during recurrence, without retaining a time-history buffer. `model.json` records the source model SHA-256 and deployment shape.
+`morse_weights.inc` contains symmetric int8 matrices and float32 biases. Activations and accumulation use float32. This avoids storing float32 matrices on the board; it is not a fully integer neural runtime. `src/morse_nn.c` implements the exported graph using caller-thread stack storage and no heap. Pooling is accumulated during recurrence, without retaining a time-history buffer. `model.json` records the source model SHA-256 and deployment shape.
 
 ## Reproduce the export
 
