@@ -33,7 +33,7 @@ def main():
                 "-shared",
                 "-fPIC",
                 "-O3",
-                "-I" + str(firmware / "include"),
+                "-I" + str(firmware / "src"),
                 "-I" + str(firmware / "model"),
                 str(firmware / "src/morse_nn.c"),
                 "-lm",

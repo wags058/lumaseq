@@ -16,12 +16,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Install source checker
-        run: python -m pip install ruff==0.17.8
+      - name: Install source checkers
+        run: python -m pip install ruff==0.17.8 clang-format==23.1.8
       - name: Check Python tools
         run: |
           python -m ruff check model tools tests
           python -m ruff format --check model tools tests
+      - name: Check C formatting
+        run: clang-format --dry-run --Werror src/*.c src/*.h
       - name: Build portable C tests
         run: |
           cmake -S tests/host -B build-host -DCMAKE_BUILD_TYPE=Release

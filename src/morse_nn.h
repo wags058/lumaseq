@@ -11,7 +11,6 @@
  * Returns an index into A-Z, then 0-9; logits are unnormalized scores.
  * All working memory is caller-thread stack storage; no heap is used.
  */
-int morse_nn_predict(const uint8_t envelope[MORSE_NN_SAMPLES],
-                     float logits[MORSE_NN_CLASSES]);
+int morse_nn_predict(const uint8_t envelope[MORSE_NN_SAMPLES], float logits[MORSE_NN_CLASSES]);
 
 #endif

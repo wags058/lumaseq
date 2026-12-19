@@ -3,8 +3,8 @@
 #include <errno.h>
 #include <string.h>
 
-int led_timing_encode(uint8_t mask, uint32_t sequence, uint64_t uptime_ms,
-                      uint8_t *output, size_t length)
+int led_timing_encode(uint8_t mask, uint32_t sequence, uint64_t uptime_ms, uint8_t *output,
+                      size_t length)
 {
     if (output == NULL || (mask & 0xF0U) != 0U) {
         return -EINVAL;
@@ -32,8 +32,7 @@ void led_timing_buffer_reset(struct led_timing_buffer *buffer)
     buffer->count = 0U;
 }
 
-void led_timing_buffer_push(struct led_timing_buffer *buffer,
-                            const uint8_t packet[LED_TIMING_SIZE])
+void led_timing_buffer_push(struct led_timing_buffer *buffer, const uint8_t packet[LED_TIMING_SIZE])
 {
     if (buffer->count == LED_TIMING_QUEUE_CAPACITY) {
         buffer->head = (buffer->head + 1U) % LED_TIMING_QUEUE_CAPACITY;
@@ -44,8 +43,7 @@ void led_timing_buffer_push(struct led_timing_buffer *buffer,
     buffer->count++;
 }
 
-bool led_timing_buffer_peek(const struct led_timing_buffer *buffer,
-                            uint8_t packet[LED_TIMING_SIZE])
+bool led_timing_buffer_peek(const struct led_timing_buffer *buffer, uint8_t packet[LED_TIMING_SIZE])
 {
     if (buffer->count == 0U) {
         return false;

@@ -11,24 +11,14 @@
 #include <zephyr/sys/util.h>
 
 static const struct bt_data advertising_data[] = {
-    BT_DATA_BYTES(
-        BT_DATA_FLAGS,
-        BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR),
+    BT_DATA_BYTES(BT_DATA_FLAGS, BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR),
 
-    BT_DATA(
-        BT_DATA_NAME_COMPLETE,
-        CONFIG_BT_DEVICE_NAME,
-        sizeof(CONFIG_BT_DEVICE_NAME) - 1)
-};
+    BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME, sizeof(CONFIG_BT_DEVICE_NAME) - 1)};
 
 static int start_advertising(void)
 {
-    int ret = bt_le_adv_start(
-        BT_LE_ADV_CONN_FAST_2,
-        advertising_data,
-        ARRAY_SIZE(advertising_data),
-        NULL,
-        0);
+    int ret = bt_le_adv_start(BT_LE_ADV_CONN_FAST_2, advertising_data, ARRAY_SIZE(advertising_data),
+                              NULL, 0);
 
     if (ret < 0) {
         printk("BLE advertising failed: %d\n", ret);
@@ -54,8 +44,7 @@ static void on_connected(struct bt_conn *conn, uint8_t err)
     (void)conn;
 
     if (err != 0) {
-        printk("BLE connection failed: 0x%02x\n",
-               (unsigned int)err);
+        printk("BLE connection failed: 0x%02x\n", (unsigned int)err);
         return;
     }
 
@@ -69,8 +58,7 @@ static void on_disconnected(struct bt_conn *conn, uint8_t reason)
     ble_morse_disconnected();
     ble_morse_receive_disconnected();
 
-    printk("BLE disconnected: reason 0x%02x\n",
-           (unsigned int)reason);
+    printk("BLE disconnected: reason 0x%02x\n", (unsigned int)reason);
 }
 
 static void on_connection_recycled(void)
@@ -80,10 +68,7 @@ static void on_connection_recycled(void)
 }
 
 BT_CONN_CB_DEFINE(connection_callbacks) = {
-    .connected = on_connected,
-    .disconnected = on_disconnected,
-    .recycled = on_connection_recycled
-};
+    .connected = on_connected, .disconnected = on_disconnected, .recycled = on_connection_recycled};
 
 int ble_init(void)
 {

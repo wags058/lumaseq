@@ -9,8 +9,7 @@ static enum sequencer_mode current_mode = SEQUENCER_MODE_CHASE;
 
 int sequencer_set_mode(enum sequencer_mode mode)
 {
-    if (mode != SEQUENCER_MODE_CHASE &&
-        mode != SEQUENCER_MODE_PAIRS) {
+    if (mode != SEQUENCER_MODE_CHASE && mode != SEQUENCER_MODE_PAIRS) {
         return -EINVAL;
     }
 
@@ -41,10 +40,7 @@ uint8_t sequencer_get_mask(void)
 
 void sequencer_advance(void)
 {
-    uint8_t step_count =
-        current_mode == SEQUENCER_MODE_CHASE
-            ? CHASE_STEP_COUNT
-            : PAIRS_STEP_COUNT;
+    uint8_t step_count = current_mode == SEQUENCER_MODE_CHASE ? CHASE_STEP_COUNT : PAIRS_STEP_COUNT;
 
     phase = (uint8_t)((phase + 1U) % step_count);
 }

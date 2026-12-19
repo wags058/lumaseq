@@ -21,9 +21,6 @@ struct control_command {
  * Decode and validate a three-byte command.
  * Leave output unchanged if decoding fails.
  */
-int control_command_decode(
-    const uint8_t *data,
-    size_t length,
-    struct control_command *output);
+int control_command_decode(const uint8_t *data, size_t length, struct control_command *output);
 
 #endif

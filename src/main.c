@@ -21,7 +21,8 @@ K_SEM_DEFINE(pairs_press, 0, K_SEM_MAX_LIMIT);
 K_SEM_DEFINE(faster_press, 0, K_SEM_MAX_LIMIT);
 K_SEM_DEFINE(slower_press, 0, K_SEM_MAX_LIMIT);
 
-static void on_pattern_tick(void) {
+static void on_pattern_tick(void)
+{
     k_sem_give(&pattern_tick);
 }
 
@@ -48,7 +49,8 @@ static int set_output_mask(uint8_t mask)
     return ret;
 }
 
-static int set_sequence_running(bool run) {
+static int set_sequence_running(bool run)
+{
     pattern_timer_stop();
 
     /* discard ticks belonging to the previous run. */
@@ -69,11 +71,9 @@ static int set_sequence_running(bool run) {
     return pattern_timer_start(pattern_speed_get_ms(), on_pattern_tick);
 }
 
-static int select_or_toggle_pattern(enum sequencer_mode mode,
-                                    bool *running)
+static int select_or_toggle_pattern(enum sequencer_mode mode, bool *running)
 {
-    bool next_running =
-        !*running || sequencer_get_mode() != mode;
+    bool next_running = !*running || sequencer_get_mode() != mode;
 
     int ret = sequencer_set_mode(mode);
 
@@ -89,10 +89,7 @@ static int select_or_toggle_pattern(enum sequencer_mode mode,
 
     *running = next_running;
 
-    printk("Pattern: %s; %s\n",
-           mode == SEQUENCER_MODE_CHASE
-               ? "chase"
-               : "alternating pairs",
+    printk("Pattern: %s; %s\n", mode == SEQUENCER_MODE_CHASE ? "chase" : "alternating pairs",
            *running ? "running" : "stopped");
 
     return 0;
@@ -100,44 +97,36 @@ static int select_or_toggle_pattern(enum sequencer_mode mode,
 
 static int adjust_pattern_speed(bool faster, bool running)
 {
-    bool changed = faster
-        ? pattern_speed_faster()
-        : pattern_speed_slower();
+    bool changed = faster ? pattern_speed_faster() : pattern_speed_slower();
 
     if (changed && running) {
         pattern_timer_stop();
         k_sem_reset(&pattern_tick);
 
-        int ret = pattern_timer_start(
-            pattern_speed_get_ms(), on_pattern_tick);
+        int ret = pattern_timer_start(pattern_speed_get_ms(), on_pattern_tick);
 
         if (ret < 0) {
             return ret;
         }
     }
 
-    printk("Step interval: %u ms%s\n",
-           (unsigned int)pattern_speed_get_ms(),
+    printk("Step interval: %u ms%s\n", (unsigned int)pattern_speed_get_ms(),
            changed ? "" : " (limit)");
 
     return 0;
 }
 
-static int apply_control_command(
-    const struct control_command *command,
-    bool *running)
+static int apply_control_command(const struct control_command *command, bool *running)
 {
     int ret = 0;
 
     switch (command->type) {
     case CONTROL_SET_MODE:
-        if (sequencer_get_mode() ==
-            (enum sequencer_mode)command->value) {
+        if (sequencer_get_mode() == (enum sequencer_mode)command->value) {
             return 0;
         }
 
-        ret = sequencer_set_mode(
-            (enum sequencer_mode)command->value);
+        ret = sequencer_set_mode((enum sequencer_mode)command->value);
 
         if (ret == 0) {
             ret = set_sequence_running(*running);
@@ -168,14 +157,11 @@ static int apply_control_command(
             return ret;
         }
 
-        if (*running &&
-            previous_interval != pattern_speed_get_ms()) {
+        if (*running && previous_interval != pattern_speed_get_ms()) {
             pattern_timer_stop();
             k_sem_reset(&pattern_tick);
 
-            ret = pattern_timer_start(
-                pattern_speed_get_ms(),
-                on_pattern_tick);
+            ret = pattern_timer_start(pattern_speed_get_ms(), on_pattern_tick);
         }
         break;
     }
@@ -185,8 +171,7 @@ static int apply_control_command(
     }
 
     if (ret == 0) {
-        printk("BLE command applied: %u, value %u\n",
-               (unsigned int)command->type,
+        printk("BLE command applied: %u, value %u\n", (unsigned int)command->type,
                (unsigned int)command->value);
     }
 
@@ -195,11 +180,9 @@ static int apply_control_command(
 
 static void publish_state(bool running)
 {
-    const struct sequencer_state state = {
-        .mode = sequencer_get_mode(),
-        .running = running,
-        .interval_ms = (uint16_t)pattern_speed_get_ms()
-    };
+    const struct sequencer_state state = {.mode = sequencer_get_mode(),
+                                          .running = running,
+                                          .interval_ms = (uint16_t)pattern_speed_get_ms()};
 
     int ret = ble_control_publish_state(&state);
 
@@ -238,41 +221,22 @@ static int apply_morse_command(const struct morse_command *command, bool *runnin
     return ret;
 }
 
-int main(void) {
+int main(void)
+{
     bool running = false;
 
     pattern_speed_reset();
 
     struct k_poll_event events[] = {
-        K_POLL_EVENT_INITIALIZER(
-            K_POLL_TYPE_SEM_AVAILABLE,
-            K_POLL_MODE_NOTIFY_ONLY,
-            &pattern_tick),
-        K_POLL_EVENT_INITIALIZER(
-            K_POLL_TYPE_SEM_AVAILABLE,
-            K_POLL_MODE_NOTIFY_ONLY,
-            &chase_press),
-        K_POLL_EVENT_INITIALIZER(
-            K_POLL_TYPE_SEM_AVAILABLE,
-            K_POLL_MODE_NOTIFY_ONLY,
-            &pairs_press),
-        K_POLL_EVENT_INITIALIZER(
-            K_POLL_TYPE_SEM_AVAILABLE,
-            K_POLL_MODE_NOTIFY_ONLY,
-            &faster_press),
-        K_POLL_EVENT_INITIALIZER(
-            K_POLL_TYPE_SEM_AVAILABLE,
-            K_POLL_MODE_NOTIFY_ONLY,
-            &slower_press),
-        K_POLL_EVENT_INITIALIZER(
-            K_POLL_TYPE_MSGQ_DATA_AVAILABLE,
-            K_POLL_MODE_NOTIFY_ONLY,
-            &ble_command_queue),
-        K_POLL_EVENT_INITIALIZER(
-            K_POLL_TYPE_MSGQ_DATA_AVAILABLE,
-            K_POLL_MODE_NOTIFY_ONLY,
-            &morse_command_queue)
-    };
+        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_SEM_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY, &pattern_tick),
+        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_SEM_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY, &chase_press),
+        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_SEM_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY, &pairs_press),
+        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_SEM_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY, &faster_press),
+        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_SEM_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY, &slower_press),
+        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_MSGQ_DATA_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY,
+                                 &ble_command_queue),
+        K_POLL_EVENT_INITIALIZER(K_POLL_TYPE_MSGQ_DATA_AVAILABLE, K_POLL_MODE_NOTIFY_ONLY,
+                                 &morse_command_queue)};
 
     int ret = leds_init();
 
@@ -315,8 +279,7 @@ int main(void) {
         }
 
         int64_t delay = morse_delay(&morse, (uint64_t)k_uptime_get());
-        ret = k_poll(events, ARRAY_SIZE(events),
-                     delay < 0 ? K_FOREVER : K_MSEC(delay));
+        ret = k_poll(events, ARRAY_SIZE(events), delay < 0 ? K_FOREVER : K_MSEC(delay));
 
         if (ret < 0 && ret != -EAGAIN) {
             pattern_timer_stop();
@@ -326,10 +289,9 @@ int main(void) {
 
         ret = 0;
         struct morse_command morse_command;
-        bool manual_event = k_sem_count_get(&chase_press) ||
-            k_sem_count_get(&pairs_press) || k_sem_count_get(&faster_press) ||
-            k_sem_count_get(&slower_press) ||
-            k_msgq_num_used_get(&ble_command_queue);
+        bool manual_event = k_sem_count_get(&chase_press) || k_sem_count_get(&pairs_press) ||
+                            k_sem_count_get(&faster_press) || k_sem_count_get(&slower_press) ||
+                            k_msgq_num_used_get(&ble_command_queue);
         if (manual_event && morse.active) {
             morse_stop(&morse);
             ret = set_output_mask(0U);
@@ -340,22 +302,16 @@ int main(void) {
 
         /* Handle one control event before processing timer ticks. */
         if (k_sem_take(&chase_press, K_NO_WAIT) == 0) {
-            ret = select_or_toggle_pattern(
-                SEQUENCER_MODE_CHASE, &running);
+            ret = select_or_toggle_pattern(SEQUENCER_MODE_CHASE, &running);
         } else if (k_sem_take(&pairs_press, K_NO_WAIT) == 0) {
-            ret = select_or_toggle_pattern(
-                SEQUENCER_MODE_PAIRS, &running);
+            ret = select_or_toggle_pattern(SEQUENCER_MODE_PAIRS, &running);
         } else if (k_sem_take(&faster_press, K_NO_WAIT) == 0) {
             ret = adjust_pattern_speed(true, running);
         } else if (k_sem_take(&slower_press, K_NO_WAIT) == 0) {
             ret = adjust_pattern_speed(false, running);
-        } else if (k_msgq_get(
-                       &ble_command_queue,
-                       &command,
-                       K_NO_WAIT) == 0) {
+        } else if (k_msgq_get(&ble_command_queue, &command, K_NO_WAIT) == 0) {
             ret = apply_control_command(&command, &running);
-        } else if (k_msgq_get(&morse_command_queue, &morse_command,
-                              K_NO_WAIT) == 0) {
+        } else if (k_msgq_get(&morse_command_queue, &morse_command, K_NO_WAIT) == 0) {
             ret = apply_morse_command(&morse_command, &running);
         } else {
             control_event = false;

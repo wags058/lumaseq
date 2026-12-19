@@ -6,7 +6,7 @@ physical device, Zephyr runtime, or firmware flash.
 
 From the firmware repository, with a host C compiler:
 
-    gcc -std=c11 -Wall -Wextra -Werror -I include src/board_telemetry.c tests/board_monitor/test_encoding.c -o build/telemetry_host_test.exe
+    gcc -std=c11 -Wall -Wextra -Werror -I src src/board_telemetry.c tests/board_monitor/test_encoding.c -o build/telemetry_host_test.exe
     .\build\telemetry_host_test.exe
 
 The shared golden packet is also checked by NodeLink's

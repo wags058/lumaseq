@@ -3,11 +3,8 @@
 
 #include <errno.h>
 
-int sequencer_state_encode(
-    const struct sequencer_state *state,
-    uint32_t revision,
-    uint8_t *output,
-    size_t length)
+int sequencer_state_encode(const struct sequencer_state *state, uint32_t revision, uint8_t *output,
+                           size_t length)
 {
     if (state == NULL || output == NULL) {
         return -EINVAL;
@@ -17,8 +14,7 @@ int sequencer_state_encode(
         return -EMSGSIZE;
     }
 
-    if ((state->mode != SEQUENCER_MODE_CHASE &&
-         state->mode != SEQUENCER_MODE_PAIRS) ||
+    if ((state->mode != SEQUENCER_MODE_CHASE && state->mode != SEQUENCER_MODE_PAIRS) ||
         !pattern_speed_is_valid(state->interval_ms)) {
         return -EINVAL;
     }

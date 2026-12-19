@@ -21,6 +21,5 @@ struct board_telemetry {
 
 /* V1: version, validity, LE16 centi-C, LE16 mV, int8 dBm, reserved,
  * LE32 sequence, LE64 uptime. Invalid fields are always encoded as zero. */
-int board_telemetry_encode(const struct board_telemetry *sample,
-                           uint8_t *output, size_t length);
+int board_telemetry_encode(const struct board_telemetry *sample, uint8_t *output, size_t length);
 #endif

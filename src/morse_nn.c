@@ -22,9 +22,8 @@ enum {
     SLOT_EMBEDDING = 24,
     ELEMENT_CLASSES = 3,
     CHARACTER_FEATURES = 64,
-    CONTEXT_FEATURES = SLOT_COUNT * SLOT_EMBEDDING +
-                       SLOT_COUNT * ELEMENT_CLASSES +
-                       ORDINAL_CLASSES + 2 * LSTM_UNITS,
+    CONTEXT_FEATURES = SLOT_COUNT * SLOT_EMBEDDING + SLOT_COUNT * ELEMENT_CLASSES +
+        ORDINAL_CLASSES + 2 * LSTM_UNITS,
 };
 
 enum activation {
@@ -34,8 +33,7 @@ enum activation {
 };
 
 /* Add x * W to y. The scale is shared by every int8 weight in a matrix. */
-static void matrix_accumulate(const struct matrix *matrix,
-                              const float *input, float *output)
+static void matrix_accumulate(const struct matrix *matrix, const float *input, float *output)
 {
     for (unsigned row = 0; row < matrix->rows; row++) {
         float value = input[row] * matrix->scale;
@@ -52,8 +50,8 @@ static float sigmoid(float value)
     return 1.0f / (1.0f + expf(-value));
 }
 
-static void dense(const struct matrix *matrix, const float *bias,
-                  const float *input, float *output, enum activation activation)
+static void dense(const struct matrix *matrix, const float *bias, const float *input, float *output,
+                  enum activation activation)
 {
     memcpy(output, bias, matrix->cols * sizeof(float));
     matrix_accumulate(matrix, input, output);
@@ -67,9 +65,8 @@ static void dense(const struct matrix *matrix, const float *bias,
     }
 }
 
-static void lstm_step(const struct matrix *kernel,
-                      const struct matrix *recurrent, const float *bias,
-                      const float *input, float *hidden, float *cell)
+static void lstm_step(const struct matrix *kernel, const struct matrix *recurrent,
+                      const float *bias, const float *input, float *hidden, float *cell)
 {
     /* Keras gate order is input, forget, cell candidate, output. */
     float gates[4 * LSTM_UNITS];
@@ -85,8 +82,7 @@ static void lstm_step(const struct matrix *kernel,
     }
 }
 
-int morse_nn_predict(const uint8_t envelope[MORSE_NN_SAMPLES],
-                     float logits[MORSE_NN_CLASSES])
+int morse_nn_predict(const uint8_t envelope[MORSE_NN_SAMPLES], float logits[MORSE_NN_CLASSES])
 {
     float hidden1[LSTM_UNITS] = {0};
     float cell1[LSTM_UNITS] = {0};
@@ -107,16 +103,14 @@ int morse_nn_predict(const uint8_t envelope[MORSE_NN_SAMPLES],
 
         /* Causal kernel: two preceding samples, then the current sample. */
         for (unsigned tap = 0; tap < 3; tap++) {
-            convolution_input[tap] = time + tap >= 2U ?
-                envelope[time + tap - 2U] / 255.0f : 0.0f;
+            convolution_input[tap] = time + tap >= 2U ? envelope[time + tap - 2U] / 255.0f : 0.0f;
         }
         stem[0] = envelope[time] / 255.0f;
-        dense(&local_features_kernel, B_local_features,
-              convolution_input, stem + 1, RELU);
-        lstm_step(&timing_lstm_1_kernel, &timing_lstm_1_recurrent,
-                  B_timing_lstm_1, stem, hidden1, cell1);
-        lstm_step(&timing_lstm_2_kernel, &timing_lstm_2_recurrent,
-                  B_timing_lstm_2, hidden1, hidden2, cell2);
+        dense(&local_features_kernel, B_local_features, convolution_input, stem + 1, RELU);
+        lstm_step(&timing_lstm_1_kernel, &timing_lstm_1_recurrent, B_timing_lstm_1, stem, hidden1,
+                  cell1);
+        lstm_step(&timing_lstm_2_kernel, &timing_lstm_2_recurrent, B_timing_lstm_2, hidden1,
+                  hidden2, cell2);
 
         float probability[ORDINAL_CLASSES];
         float projection[SLOT_FEATURES];
@@ -139,12 +133,11 @@ int morse_nn_predict(const uint8_t envelope[MORSE_NN_SAMPLES],
         }
 
         projection[0] = envelope[time] / 255.0f;
-        dense(&slot_projection_kernel, B_slot_projection,
-              hidden2, projection + 1, TANH);
+        dense(&slot_projection_kernel, B_slot_projection, hidden2, projection + 1, TANH);
         for (unsigned slot = 0; slot < SLOT_COUNT; slot++) {
             for (unsigned feature = 0; feature < SLOT_FEATURES; feature++) {
-                slots[slot][feature] += probability[slot + 1] *
-                    projection[feature] / MORSE_NN_SAMPLES;
+                slots[slot][feature] +=
+                    probability[slot + 1] * projection[feature] / MORSE_NN_SAMPLES;
             }
         }
         for (unsigned unit = 0; unit < LSTM_UNITS; unit++) {
@@ -179,8 +172,7 @@ int morse_nn_predict(const uint8_t envelope[MORSE_NN_SAMPLES],
 
     float features[CHARACTER_FEATURES];
 
-    dense(&character_features_kernel, B_character_features,
-          context, features, RELU);
+    dense(&character_features_kernel, B_character_features, context, features, RELU);
     dense(&character_kernel, B_character, features, logits, LINEAR);
 
     int best = 0;

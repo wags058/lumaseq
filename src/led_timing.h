@@ -10,8 +10,8 @@
 #define LED_TIMING_QUEUE_CAPACITY 32U
 
 /* V1: version, running flag, LED mask, reserved, LE32 sequence, LE64 uptime ms. */
-int led_timing_encode(uint8_t mask, uint32_t sequence, uint64_t uptime_ms,
-                      uint8_t *output, size_t length);
+int led_timing_encode(uint8_t mask, uint32_t sequence, uint64_t uptime_ms, uint8_t *output,
+                      size_t length);
 
 /* Caller supplies synchronization; overflow evicts the oldest unsent report. */
 struct led_timing_buffer {

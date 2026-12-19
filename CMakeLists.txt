@@ -23,7 +23,7 @@ target_sources(app PRIVATE
     src/ble_morse.c
     )
 
-target_include_directories(app PRIVATE include)
+target_include_directories(app PRIVATE src)
 if(CONFIG_LUMASEQ_MORSE_RECEIVE)
     target_sources(app PRIVATE src/morse_nn.c src/ble_morse_receive.c)
     target_include_directories(app PRIVATE model)

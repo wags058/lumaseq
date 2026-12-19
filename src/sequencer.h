@@ -2,10 +2,7 @@
 #define LUMASEQ_SEQUENCER_H
 #include <stdint.h>
 
-enum sequencer_mode {
-    SEQUENCER_MODE_CHASE,
-    SEQUENCER_MODE_PAIRS
-};
+enum sequencer_mode { SEQUENCER_MODE_CHASE, SEQUENCER_MODE_PAIRS };
 
 /* select a mode and reset its phase. Reject invalid modes. */
 int sequencer_set_mode(enum sequencer_mode mode);

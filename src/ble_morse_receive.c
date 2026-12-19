@@ -15,8 +15,8 @@
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/crc.h>
 
-#define RECEIVE_UUID(value) BT_UUID_INIT_128(BT_UUID_128_ENCODE( \
-    value, 0x6c3a, 0x4d2f, 0x9b51, 0x2e8f0a6c4d90))
+#define RECEIVE_UUID(value)                                                                        \
+    BT_UUID_INIT_128(BT_UUID_128_ENCODE(value, 0x6c3a, 0x4d2f, 0x9b51, 0x2e8f0a6c4d90))
 #define RESULT_SIZE 20U
 
 enum receive_operation {
@@ -63,21 +63,18 @@ static void reset_receiver(void)
     (void)k_work_cancel_delayable(&result_work);
 }
 
-static ssize_t read_result(struct bt_conn *conn,
-                           const struct bt_gatt_attr *attr,
-                           void *buf, uint16_t len, uint16_t offset)
+static ssize_t read_result(struct bt_conn *conn, const struct bt_gatt_attr *attr, void *buf,
+                           uint16_t len, uint16_t offset)
 {
     uint8_t snapshot[RESULT_SIZE];
 
     k_mutex_lock(&receive_lock, K_FOREVER);
     memcpy(snapshot, result, sizeof(snapshot));
     k_mutex_unlock(&receive_lock);
-    return bt_gatt_attr_read(conn, attr, buf, len, offset,
-                             snapshot, sizeof(snapshot));
+    return bt_gatt_attr_read(conn, attr, buf, len, offset, snapshot, sizeof(snapshot));
 }
 
-static ssize_t write_frame(struct bt_conn *conn,
-                           const struct bt_gatt_attr *attr, const void *buf,
+static ssize_t write_frame(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf,
                            uint16_t len, uint16_t offset, uint8_t flags)
 {
     (void)conn;
@@ -117,8 +114,8 @@ static ssize_t write_frame(struct bt_conn *conn,
         started = true;
         break;
     case RECEIVE_DATA:
-        if (len < 5U || !started || sequence != collecting.sequence ||
-            bytes[3] != position || position + len - 4U > MORSE_NN_SAMPLES) {
+        if (len < 5U || !started || sequence != collecting.sequence || bytes[3] != position ||
+            position + len - 4U > MORSE_NN_SAMPLES) {
             err = -EINVAL;
             break;
         }
@@ -146,15 +143,13 @@ static ssize_t write_frame(struct bt_conn *conn,
     return err ? BT_GATT_ERR(BT_ATT_ERR_VALUE_NOT_ALLOWED) : len;
 }
 
-BT_GATT_SERVICE_DEFINE(receive_service,
-    BT_GATT_PRIMARY_SERVICE(&service_uuid.uuid),
-    BT_GATT_CHARACTERISTIC(&command_uuid.uuid, BT_GATT_CHRC_WRITE,
-        BT_GATT_PERM_WRITE, NULL, write_frame, NULL),
-    BT_GATT_CHARACTERISTIC(&result_uuid.uuid,
-        BT_GATT_CHRC_READ | BT_GATT_CHRC_NOTIFY, BT_GATT_PERM_READ,
-        read_result, NULL, NULL),
-    BT_GATT_CCC(NULL, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE)
-);
+BT_GATT_SERVICE_DEFINE(receive_service, BT_GATT_PRIMARY_SERVICE(&service_uuid.uuid),
+                       BT_GATT_CHARACTERISTIC(&command_uuid.uuid, BT_GATT_CHRC_WRITE,
+                                              BT_GATT_PERM_WRITE, NULL, write_frame, NULL),
+                       BT_GATT_CHARACTERISTIC(&result_uuid.uuid,
+                                              BT_GATT_CHRC_READ | BT_GATT_CHRC_NOTIFY,
+                                              BT_GATT_PERM_READ, read_result, NULL, NULL),
+                       BT_GATT_CCC(NULL, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE));
 
 static void notify_result(struct k_work *work)
 {
@@ -168,9 +163,8 @@ static void notify_result(struct k_work *work)
         return;
     }
 
-    int err = bt_gatt_notify_uuid(NULL, &result_uuid.uuid,
-                                  receive_service.attrs,
-                                  snapshot, sizeof(snapshot));
+    int err = bt_gatt_notify_uuid(NULL, &result_uuid.uuid, receive_service.attrs, snapshot,
+                                  sizeof(snapshot));
     if (err == -ENOMEM || err == -EAGAIN) {
         /* Retry the latest result without stalling the BLE receive thread. */
         (void)k_work_reschedule(&result_work, K_MSEC(20));
@@ -220,8 +214,7 @@ static void inference_worker(void *a, void *b, void *c)
             sys_put_le16(1, result + 6);
             sys_put_le32(++revision, result + 8);
             sys_put_le32((uint32_t)(k_uptime_get() - begin), result + 12);
-            sys_put_le32(crc32_ieee(frame.samples, sizeof(frame.samples)),
-                          result + 16);
+            sys_put_le32(crc32_ieee(frame.samples, sizeof(frame.samples)), result + 16);
             (void)k_work_reschedule(&result_work, K_NO_WAIT);
         }
         k_mutex_unlock(&receive_lock);
@@ -229,5 +222,4 @@ static void inference_worker(void *a, void *b, void *c)
 }
 
 /* Fixed stack and queue; inference never runs on the Bluetooth workqueue. */
-K_THREAD_DEFINE(morse_inference, 12288, inference_worker,
-                NULL, NULL, NULL, 10, K_FP_REGS, 0);
+K_THREAD_DEFINE(morse_inference, 12288, inference_worker, NULL, NULL, NULL, 10, K_FP_REGS, 0);

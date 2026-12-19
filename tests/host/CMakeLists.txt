@@ -7,7 +7,7 @@ add_executable(led_timing_tests
     ../sequencer/src/test_led_timing.c
     ../../src/led_timing.c
 )
-target_include_directories(led_timing_tests PRIVATE . ../../include)
+target_include_directories(led_timing_tests PRIVATE . ../../src)
 target_compile_features(led_timing_tests PRIVATE c_std_99)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(led_timing_tests PRIVATE -Wall -Wextra -Werror)
@@ -15,7 +15,7 @@ endif()
 add_test(NAME led_timing COMMAND led_timing_tests)
 
 add_executable(morse_tests morse_main.c ../../src/morse.c)
-target_include_directories(morse_tests PRIVATE ../../include)
+target_include_directories(morse_tests PRIVATE ../../src)
 target_compile_features(morse_tests PRIVATE c_std_99)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(morse_tests PRIVATE -Wall -Wextra -Werror)
@@ -27,13 +27,13 @@ add_executable(board_telemetry_tests
     ../board_monitor/test_encoding.c
     ../../src/board_telemetry.c
 )
-target_include_directories(board_telemetry_tests PRIVATE ../../include)
+target_include_directories(board_telemetry_tests PRIVATE ../../src)
 target_compile_features(board_telemetry_tests PRIVATE c_std_99)
 add_test(NAME board_telemetry COMMAND board_telemetry_tests)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_library(morse_nn_host SHARED ../../src/morse_nn.c)
-target_include_directories(morse_nn_host PRIVATE ../../include ../../model)
+target_include_directories(morse_nn_host PRIVATE ../../src ../../model)
 set_target_properties(morse_nn_host PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 target_compile_features(morse_nn_host PRIVATE c_std_99)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

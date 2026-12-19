@@ -17,33 +17,18 @@ struct button_context {
 };
 
 static struct button_context buttons[] = {
-    {
-        .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw0), gpios),
-        .id = BUTTON_CHASE
-    },
-    {
-        .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw1), gpios),
-        .id = BUTTON_PAIRS
-    },
-    {
-        .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw2), gpios),
-        .id = BUTTON_FASTER
-    },
-    {
-        .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw3), gpios),
-        .id = BUTTON_SLOWER
-    }
-};
+    {.gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw0), gpios), .id = BUTTON_CHASE},
+    {.gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw1), gpios), .id = BUTTON_PAIRS},
+    {.gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw2), gpios), .id = BUTTON_FASTER},
+    {.gpio = GPIO_DT_SPEC_GET(DT_ALIAS(sw3), gpios), .id = BUTTON_SLOWER}};
 
 static button_handler_t press_handler;
 
 static void debounce_handler(struct k_work *work)
 {
-    struct k_work_delayable *delayed =
-        k_work_delayable_from_work(work);
+    struct k_work_delayable *delayed = k_work_delayable_from_work(work);
 
-    struct button_context *button =
-        CONTAINER_OF(delayed, struct button_context, debounce);
+    struct button_context *button = CONTAINER_OF(delayed, struct button_context, debounce);
 
     int state = gpio_pin_get_dt(&button->gpio);
 
@@ -63,18 +48,14 @@ static void debounce_handler(struct k_work *work)
     }
 }
 
-static void button_pressed(const struct device *port,
-                           struct gpio_callback *callback,
-                           uint32_t pins)
+static void button_pressed(const struct device *port, struct gpio_callback *callback, uint32_t pins)
 {
     (void)port;
     (void)pins;
 
-    struct button_context *button =
-        CONTAINER_OF(callback, struct button_context, callback);
+    struct button_context *button = CONTAINER_OF(callback, struct button_context, callback);
 
-    (void)k_work_reschedule(&button->debounce,
-                           K_MSEC(DEBOUNCE_MS));
+    (void)k_work_reschedule(&button->debounce, K_MSEC(DEBOUNCE_MS));
 }
 
 static int initialize_button(struct button_context *button)
@@ -97,12 +78,9 @@ static int initialize_button(struct button_context *button)
 
     k_work_init_delayable(&button->debounce, debounce_handler);
 
-    gpio_init_callback(&button->callback,
-                       button_pressed,
-                       BIT(button->gpio.pin));
+    gpio_init_callback(&button->callback, button_pressed, BIT(button->gpio.pin));
 
-    return gpio_add_callback(button->gpio.port,
-                             &button->callback);
+    return gpio_add_callback(button->gpio.port, &button->callback);
 }
 
 int buttons_init(button_handler_t handler)
@@ -126,8 +104,7 @@ int buttons_init(button_handler_t handler)
     }
 
     for (size_t i = 0; i < ARRAY_SIZE(buttons); i++) {
-        ret = gpio_pin_interrupt_configure_dt(
-            &buttons[i].gpio, GPIO_INT_EDGE_BOTH);
+        ret = gpio_pin_interrupt_configure_dt(&buttons[i].gpio, GPIO_INT_EDGE_BOTH);
 
         if (ret < 0) {
             goto cleanup;
@@ -138,11 +115,9 @@ int buttons_init(button_handler_t handler)
 
 cleanup:
     for (size_t i = 0; i < registered; i++) {
-        (void)gpio_pin_interrupt_configure_dt(
-            &buttons[i].gpio, GPIO_INT_DISABLE);
+        (void)gpio_pin_interrupt_configure_dt(&buttons[i].gpio, GPIO_INT_DISABLE);
 
-        (void)gpio_remove_callback(buttons[i].gpio.port,
-                                   &buttons[i].callback);
+        (void)gpio_remove_callback(buttons[i].gpio.port, &buttons[i].callback);
 
         (void)k_work_cancel_delayable(&buttons[i].debounce);
     }

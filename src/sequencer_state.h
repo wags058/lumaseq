@@ -17,10 +17,7 @@ struct sequencer_state {
 };
 
 /* Encode a validated snapshot and revision in little-endian wire format. */
-int sequencer_state_encode(
-    const struct sequencer_state *state,
-    uint32_t revision,
-    uint8_t *output,
-    size_t length);
+int sequencer_state_encode(const struct sequencer_state *state, uint32_t revision, uint8_t *output,
+                           size_t length);
 
 #endif

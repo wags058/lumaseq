@@ -6,15 +6,12 @@ enum { READY, MARK, GAP };
 
 static const char *morse_code(uint8_t character)
 {
-    static const char *const letters[] = {
-        ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..",
-        ".---", "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.",
-        "...", "-", "..-", "...-", ".--", "-..-", "-.--", "--.."
-    };
-    static const char *const digits[] = {
-        "-----", ".----", "..---", "...--", "....-", ".....",
-        "-....", "--...", "---..", "----."
-    };
+    static const char *const letters[] = {".-",   "-...", "-.-.", "-..",  ".",    "..-.", "--.",
+                                          "....", "..",   ".---", "-.-",  ".-..", "--",   "-.",
+                                          "---",  ".--.", "--.-", ".-.",  "...",  "-",    "..-",
+                                          "...-", ".--",  "-..-", "-.--", "--.."};
+    static const char *const digits[] = {"-----", ".----", "..---", "...--", "....-",
+                                         ".....", "-....", "--...", "---..", "----."};
     if (character >= 'A' && character <= 'Z') {
         return letters[character - 'A'];
     }
@@ -22,25 +19,44 @@ static const char *morse_code(uint8_t character)
         return digits[character - '0'];
     }
     switch (character) {
-    case '.': return ".-.-.-";
-    case ',': return "--..--";
-    case '?': return "..--..";
-    case '\'': return ".----.";
-    case '!': return "-.-.--";
-    case '/': return "-..-.";
-    case '(': return "-.--.";
-    case ')': return "-.--.-";
-    case '&': return ".-...";
-    case ':': return "---...";
-    case ';': return "-.-.-.";
-    case '=': return "-...-";
-    case '+': return ".-.-.";
-    case '-': return "-....-";
-    case '_': return "..--.-";
-    case '"': return ".-..-.";
-    case '$': return "...-..-";
-    case '@': return ".--.-.";
-    default: return NULL;
+    case '.':
+        return ".-.-.-";
+    case ',':
+        return "--..--";
+    case '?':
+        return "..--..";
+    case '\'':
+        return ".----.";
+    case '!':
+        return "-.-.--";
+    case '/':
+        return "-..-.";
+    case '(':
+        return "-.--.";
+    case ')':
+        return "-.--.-";
+    case '&':
+        return ".-...";
+    case ':':
+        return "---...";
+    case ';':
+        return "-.-.-.";
+    case '=':
+        return "-...-";
+    case '+':
+        return ".-.-.";
+    case '-':
+        return "-....-";
+    case '_':
+        return "..--.-";
+    case '"':
+        return ".-..-.";
+    case '$':
+        return "...-..-";
+    case '@':
+        return ".--.-.";
+    default:
+        return NULL;
     }
 }
 
@@ -56,21 +72,18 @@ uint8_t morse_free(const struct morse_player *player)
 
 int morse_start(struct morse_player *player, uint32_t run_id, uint16_t unit_ms)
 {
-    if (run_id == 0U || unit_ms < MORSE_MIN_UNIT_MS ||
-        unit_ms > MORSE_MAX_UNIT_MS) {
+    if (run_id == 0U || unit_ms < MORSE_MIN_UNIT_MS || unit_ms > MORSE_MAX_UNIT_MS) {
         return -EINVAL;
     }
     *player = (struct morse_player){
-        .run_id = run_id, .unit_ms = unit_ms,
-        .active = true, .status = MORSE_WAITING
-    };
+        .run_id = run_id, .unit_ms = unit_ms, .active = true, .status = MORSE_WAITING};
     return 0;
 }
 
 int morse_enqueue(struct morse_player *player, const uint8_t *data, size_t length)
 {
-    if (data == NULL || length == 0U || length > MORSE_CHUNK_SIZE ||
-        !player->active || player->finished) {
+    if (data == NULL || length == 0U || length > MORSE_CHUNK_SIZE || !player->active ||
+        player->finished) {
         return -EINVAL;
     }
     if (length > morse_free(player)) {
@@ -83,8 +96,7 @@ int morse_enqueue(struct morse_player *player, const uint8_t *data, size_t lengt
         }
     }
     for (size_t i = 0; i < length; i++) {
-        player->queue[(player->head + player->count) % MORSE_CAPACITY] =
-            (char)data[i];
+        player->queue[(player->head + player->count) % MORSE_CAPACITY] = (char)data[i];
         player->count++;
     }
     player->accepted += (uint32_t)length;

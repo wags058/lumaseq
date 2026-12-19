@@ -4,10 +4,7 @@
 
 #include <errno.h>
 
-int control_command_decode(
-    const uint8_t *data,
-    size_t length,
-    struct control_command *output)
+int control_command_decode(const uint8_t *data, size_t length, struct control_command *output)
 {
     if (data == NULL || output == NULL) {
         return -EINVAL;
@@ -17,17 +14,13 @@ int control_command_decode(
         return -EMSGSIZE;
     }
 
-    struct control_command decoded = {
-        .type = (enum control_command_type)data[0],
-        .value = (uint16_t)(
-            (uint16_t)data[1] |
-            ((uint16_t)data[2] << 8))
-    };
+    struct control_command decoded = {.type = (enum control_command_type)data[0],
+                                      .value =
+                                          (uint16_t)((uint16_t)data[1] | ((uint16_t)data[2] << 8))};
 
     switch (decoded.type) {
     case CONTROL_SET_MODE:
-        if (decoded.value != SEQUENCER_MODE_CHASE &&
-            decoded.value != SEQUENCER_MODE_PAIRS) {
+        if (decoded.value != SEQUENCER_MODE_CHASE && decoded.value != SEQUENCER_MODE_PAIRS) {
             return -EINVAL;
         }
         break;

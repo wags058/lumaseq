@@ -175,12 +175,15 @@ this workspace; Nordic manages Zephyr builds.
 
 | Directory | Responsibility |
 | --- | --- |
-| `src/`, `include/` | Application, GPIO/timing, protocols, telemetry, and BLE adapters |
+| `src/` | Application sources and headers: GPIO/timing, protocols, telemetry, and BLE adapters |
 | `model/` | One selected neural model, quantized weights, export and verification tools |
 | `tests/host/` | Portable C and classifier checks without a board |
 | `tests/sequencer/` | Zephyr ztest suite for control and sequencing |
 | `tests/fixtures/` | Saved numerical regression inputs |
 | `tools/` | Signed-package build and explicit release publishing |
+
+C source files and their headers live together in `src/`. C formatting follows
+`.clang-format` and is checked with clang-format 23.1.8 in CI. Python tools use Ruff.
 
 Desktop application code lives in NodeLink. The earlier prototype desktop client
 has been removed; it remains available in Git history.
