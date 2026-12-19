@@ -43,18 +43,17 @@ nRF Connect SDK 3.4.3, nRF54LM20B, signed sysbuild application:
 
 | Configuration | Application flash | Reserved RAM |
 | --- | ---: | ---: |
-| Previous full 1.0.4 | 424,632 B | 101,244 B |
-| Full 1.0.5 | 424,704 B | 70,556 B |
-| Lean 1.0.5, decoder disabled | 189,792 B | 56,924 B |
+| Original 1.0.4 | 424,632 B | 101,244 B |
+| Current 1.0.5 | 424,704 B | 70,556 B |
 
-The full build reduces reserved RAM by 30,688 bytes (about 30%) without changing
-any of the 360 saved classifier predictions. Flash changes by only 72 bytes.
-The lean ELF contains no classifier, receiver service, weights, or inference
-thread symbols. The application's flash slot is 974,698 bytes; MCUboot is a
-separate image and is not included in these application figures.
+The current build reduces reserved RAM by 30,688 bytes (about 30%) without
+changing any of the 360 saved classifier predictions or omitting any features.
+Flash changes by only 72 bytes. The decoder, receive service, and inference worker
+are included in every firmware package. The application's flash slot is 974,698
+bytes; MCUboot is a separate image and is not included in these application figures.
 
 These are linker allocation figures, including reserved thread stacks, not
-runtime stack/heap high-water measurements. Both variants were cross-compiled;
-the review did not reflash the user's connected board. The earlier hardware
+runtime stack/heap high-water measurements. The firmware was cross-compiled;
+the build check did not reflash the connected board. The earlier hardware
 baseline remains in `board_verification.json`; current build checks are recorded
 in `build_verification.json`. New on-board latency is not inferred from host timing.

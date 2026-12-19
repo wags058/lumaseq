@@ -23,11 +23,6 @@ def main():
     parser.add_argument(
         "--publish", action="store_true", help="Publish the built package to GitHub Releases"
     )
-    parser.add_argument(
-        "--no-morse-receive",
-        action="store_true",
-        help="Omit neural decoding and write the package under releases/lean/",
-    )
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     sdk, toolchain = args.sdk.resolve(), args.toolchain.resolve()
@@ -104,10 +99,10 @@ def main():
             "-b",
             "nrf54lm20dk/nrf54lm20b/cpuapp",
             "--sysbuild",
+            "--pristine=always",
             "-d",
             str(build_dir),
             "--",
-            "-Dlumaseq_CONFIG_LUMASEQ_MORSE_RECEIVE=" + ("n" if args.no_morse_receive else "y"),
             '-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="' + key.as_posix() + '"',
         ],
         cwd=sdk,
@@ -141,15 +136,12 @@ def main():
         "source_dirty": source_dirty or current_dirty or current_commit != source_commit,
         "board": "nrf54lm20dk/nrf54lm20b/cpuapp",
         "version": version,
-        "features": {"morse_receive": not args.no_morse_receive},
         "sha256": {
             name: hashlib.sha256(data).hexdigest()
             for name, data in (("app.signed.bin", image), ("initial.hex", initial))
         },
     }
     releases = repo / "releases"
-    if args.no_morse_receive:
-        releases = releases / "lean"
     releases.mkdir(parents=True, exist_ok=True)
     destination = releases / f"lumaseq-{version}.nlfw"
     temporary = destination.with_suffix(".nlfw.part")

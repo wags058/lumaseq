@@ -3,30 +3,25 @@
   "sdk": "3.4.3",
   "board": "nrf54lm20dk/nrf54lm20b/cpuapp",
   "firmware_version": "1.0.5+0",
-  "full": {
+  "application": {
     "flash_bytes": 424704,
     "ram_bytes": 70556,
     "neural_decoder": true
   },
-  "lean": {
-    "flash_bytes": 189792,
-    "ram_bytes": 56924,
-    "neural_decoder": false
-  },
-  "previous_full_1_0_4": {
+  "baseline_1_0_4": {
     "flash_bytes": 424632,
     "ram_bytes": 101244
   },
+  "all_features_included": true,
   "application_flash_slot_bytes": 974698,
   "ram_region_bytes": 523264,
   "model_sha256": "6c9a40734b62f567f27c5e1ffe5189e7edf5e49d4373f83fbc8b5dcb0324afed",
-  "decoder_absent_from_lean_elf": true,
-  "desktop_software_tests_passed": 406,
   "portable_ctest_targets_passed": 4,
   "release_publisher_tests_passed": 4,
   "numeric_regression_samples": 360,
   "numeric_predictions_unchanged": true,
   "quantized_export_byte_identical": true,
   "hardware_reflashed_for_this_review": false,
-  "note": "Linker allocation reports include reserved thread stacks; runtime high-water memory and new on-board latency were not measured."
+  "note": "Linker allocation reports include reserved thread stacks; runtime high-water memory and new on-board latency were not measured.",
+  "standard_package_validated_by_nodelink": true
 }

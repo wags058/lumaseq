@@ -8,7 +8,7 @@ over Bluetooth Low Energy.
 
 The application demonstrates event-driven firmware, bounded message queues,
 versioned GATT services, telemetry, signed updates, streamed Morse playback, and
-an optional on-device neural Morse decoder.
+an experimental on-device neural Morse decoder.
 
 I built LumaSeq alongside NodeLink to work on firmware and desktop integration
 together: a command crosses BLE, the board applies it, and the desktop shows what
@@ -32,7 +32,7 @@ still need work. The receiver is an experimental part of this project.
 | BLE state and telemetry | Implemented, with versioned packets and bounded reporting |
 | Morse transmission | Implemented, with timing owned by the firmware |
 | Neural Morse reception | Experimental and unfinished |
-| Full and lean firmware variants | Cross-compiled; lean excludes the receiver and its model |
+| Firmware package | One build includes all implemented features, including the experimental decoder |
 
 The build and test notes below distinguish checks on the current source from
 earlier measurements taken on the physical board.
@@ -60,7 +60,7 @@ the development kit.
 | GPIO and timing modules | Update LEDs, capture button events, and schedule pattern changes |
 | BLE adapters | Validate incoming commands and publish state, timing, and telemetry |
 | Board monitor | Collect the measurements exposed to NodeLink |
-| Optional inference worker | Classify uploaded envelopes outside the BLE callback path |
+| Inference worker | Classify uploaded envelopes outside the BLE callback path |
 | Host tools | Build signed packages, verify the model export, and publish explicitly selected releases |
 
 Button and timer callbacks signal work for the application to handle. BLE writes
@@ -80,7 +80,7 @@ notifications provide that feedback.
 - Board monitor reports die temperature, MCU VDD, and board-received BLE RSSI.
 - Morse playback streams through a small buffer, reports progress, and cancels on
   disconnect or manual sequencing controls.
-- Optional neural reception classifies 64-sample amplitude envelopes supplied by
+- Neural reception classifies 64-sample amplitude envelopes supplied by
   NodeLink. Computation runs on a separate low-priority worker.
 
 ## Try it with NodeLink
@@ -96,8 +96,8 @@ notifications provide that feedback.
 
 The board starts stopped with its LEDs off. Ordinary sequencing continues after
 the desktop disconnects; streamed Morse playback is cancelled on disconnect.
-The full build exposes the experimental Morse receive service. A lean build
-omits that service, so NodeLink does not offer its receive tab.
+Every firmware package includes the experimental Morse receive service.
+NodeLink shows the receive tab when connected to this firmware.
 
 ## Firmware size and ownership
 
@@ -106,27 +106,24 @@ allocate a model interpreter or training framework. Model matrices stay as
 int8 data in flash, with float32 accumulation and activations.
 
 The classifier pools recurrent outputs as they are produced, avoiding a
-30,720-byte history buffer. Neural reception can be omitted entirely with
-`CONFIG_LUMASEQ_MORSE_RECEIVE=n`; the weights, inference worker, buffers, and
-GATT service are then excluded from the image. Sequencing, telemetry, firmware
-updates, and Morse transmission remain available.
+30,720-byte history buffer. All implemented features are compiled into one
+firmware image: sequencing, telemetry, updates, Morse transmission, and neural
+reception. There is no feature-reduced build to choose when programming the board.
 
 Current application linker measurements, using nRF Connect SDK 3.4.3:
 
 | Configuration | Flash | Reserved RAM |
 | --- | ---: | ---: |
-| Previous full build, 1.0.4 | 424,632 B | 101,244 B |
-| Full build, 1.0.5 | 424,704 B | 70,556 B |
-| Lean build, 1.0.5 | 189,792 B | 56,924 B |
+| Original build, 1.0.4 | 424,632 B | 101,244 B |
+| Current build, 1.0.5 | 424,704 B | 70,556 B |
 
-Removing the recurrent history allocation saved 30,688 bytes of reserved RAM
-in the full build, about 30%, with all 360 saved classifier predictions unchanged.
-The lean ELF was also checked to confirm that receiver, classifier, weights, and
-inference-thread symbols were absent.
+Removing the recurrent history allocation saved 30,688 bytes of reserved RAM,
+about 30%, while retaining every feature and all 360 saved classifier predictions.
+The classifier uses a fixed worker stack, and model weights stay in flash.
 
 These figures cover the application image, including its reserved thread stacks.
 They exclude the separate MCUboot image and are not runtime high-water
-measurements. Both current variants were cross-compiled; that review did not
+measurements. The current firmware was cross-compiled; the build check did not
 reflash the connected board or measure new on-board latency.
 
 Build records and numerical checks are in [the selected model notes](model/README.md)
@@ -148,15 +145,9 @@ ECDSA signing key outside Git under
 match the key installed in the board's bootloader. Build output and private
 keys are not source files and are excluded from the repository.
 
-For a smaller build without neural reception:
-
-```powershell
-python tools/build_release.py --sdk C:/ncs/v3.4.3 --toolchain C:/ncs/toolchains/YOUR_TOOLCHAIN --build-dir build-lean --no-morse-receive
-```
-
-Lean packages are written under `releases/lean/` so they do not overwrite the
-full package. Set a newer `--version MAJOR.MINOR.PATCH+BUILD` before preparing an
-update. Switching build variants does not bypass firmware version checks.
+The release helper uses a pristine build to keep generated configuration in sync
+with the source. Every package includes all implemented features. Set a newer
+`--version MAJOR.MINOR.PATCH+BUILD` before preparing an update.
 
 Building does not flash a board or publish a release. Initial installation uses
 NodeLink's **J-Link Firmware** tool; subsequent signed updates use its per-board
